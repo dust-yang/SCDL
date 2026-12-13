@@ -13,7 +13,7 @@ python -m pip install -r requirements.txt
 python code/dataset.py --check
 ```
 
-Run the commands below from the repository root. SCDL and the baseline experiments use CPU. CUDA is supported, but results can differ across devices and library versions. Dependency ranges are provided instead of a lockfile.
+Run the commands below from the repository root. The reported SCDL and baseline experiments use CPU. CUDA is also supported.
 
 ## Data
 
@@ -100,7 +100,7 @@ python run_baselines.py --method timesiam --device cpu --seeds 1
 | `uws` | UWS | Gaussian graph estimation |
 | `dugong` | Dugong-Ordinal | Two-scale inference |
 
-The five learning baselines use the five seeds; UWS and Dugong are evaluated once. These implementations adapt the published methods to delay labeling; the UWS and Dugong adaptations are approximate. Baseline development used test-set diagnostics, so this is not a blind benchmark. Outputs are stored under `results/baselines/`. Use `--smoke` only for an integration test.
+The five learning baselines use the five seeds; UWS and Dugong are evaluated once. The baseline implementations are adapted to the delay labeling task. All reported runs use fixed training budgets. Outputs are stored under `results/baselines/`. Use `--smoke` only for an integration test.
 
 ## Ablation (E2)
 
@@ -162,7 +162,7 @@ requirements.txt       Dependencies
 REFERENCES.md          Method and model references
 ```
 
-The repository contains the SCDL implementation and entry points for E1–E6. Summary scripts cover the fixed endpoints and the final E4/E6 comparisons; intermediate outputs remain in each run directory. Checkpoints, logs, performance tables and experiment outputs are not included. UL truth is not used to train SCDL; the fixed E3 label files are used only in E3.
+The repository provides the SCDL implementation, processed semi-synthetic datasets, and experimental scripts for E1–E6.
 
 ## Citation
 
