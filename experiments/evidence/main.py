@@ -173,7 +173,7 @@ def main():
     mechanism = args.mechanism or cfg.get('mechanism')
     if mechanism is None:
         # Older archives have no explicit mechanism field.
-        p.error('Specify --mechanism for an original TempoAnno archive')
+        p.error('Specify --mechanism for an original TANO archive')
     if cfg.get('mechanism', mechanism) != mechanism:
         p.error('Mechanism differs from the saved run')
     data = (args.data_dir or ROOT/'data'/mechanism).resolve()
@@ -208,7 +208,7 @@ def main():
         teacher = HyRSMFeatures(seed, ck)
         s = np.stack([teacher.encode(r, return_embeddings=False)[0] for r in records])
         names.append('HyRSM++'); scores.append(s); labels.append(s.argmax(-1))
-    names.extend(['sLSTM','TempoAnno'])
+    names.extend(['sLSTM','TANO'])
     scores.extend([combined, policy]); labels.extend([local, final])
     scores, labels = np.stack(scores), np.stack(labels)
     if not np.isfinite(scores).all():

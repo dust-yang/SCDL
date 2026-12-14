@@ -1,4 +1,4 @@
-"""Export E3 label inputs from a completed TempoAnno ARX run."""
+"""Export E3 label inputs from a completed TANO ARX run."""
 import argparse
 import csv
 import hashlib

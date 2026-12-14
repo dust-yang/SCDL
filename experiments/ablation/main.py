@@ -1,4 +1,4 @@
-"""Run TempoAnno."""
+"""Run TANO."""
 import argparse
 import hashlib
 import json
@@ -154,7 +154,7 @@ def main():
         except FileExistsError:
             run = parent / datetime.now().strftime('%Y%m%d%H%M%S%f')
             run.mkdir(parents=True, exist_ok=False)
-        cfg = dict(framework='TempoAnno', device=device, mechanism='ARX', ablation=ablation, parameters=params, data_dir=str(data),
+        cfg = dict(framework='TANO', device=device, mechanism='ARX', ablation=ablation, parameters=params, data_dir=str(data),
                    fewshot_seeds=[seed, seed+1, seed+2], training_data_sha256=data_hash)
         if source is not None:
             cfg['fewshot_source'] = str(source)

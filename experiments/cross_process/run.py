@@ -1,4 +1,4 @@
-"""E7: seed-first CPU queue for TempoAnno, Supervised TCN and TimeSiam."""
+"""E7: seed-first CPU queue for TANO, Supervised TCN and TimeSiam."""
 import argparse
 import json
 import os

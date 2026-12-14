@@ -36,7 +36,7 @@ For each seed, seen accuracy is averaged across the five folds in which a mode i
 
 Use `experiments/evidence/main.py --run-dir RUN --mechanism ARX` (or `SOPDT`, `Wiener-Hammerstein`). Each run must include its fixed final test NPZ and the primary few-shot checkpoint. `--no-teacher` is sufficient if only the final four-curve figure and correction table are needed. No retraining is performed.
 
-The original local identification uses NCC and output-error fitting; OE searches poles `(0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95)`. The first- and second-order models use the corresponding filtered input, offset and homogeneous response terms, with least-squares fitting within each window. The additional ARX-LS and teacher diagnostics remain in the raw output. Per-window relative support is min-max normalized; equal scores become zero. The aligned means exclude invalid candidate offsets. True labels are used only for evaluation and alignment. The TempoAnno label is the rounded action, not a replacement by policy argmax.
+The original local identification uses NCC and output-error fitting; OE searches poles `(0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95)`. The first- and second-order models use the corresponding filtered input, offset and homogeneous response terms, with least-squares fitting within each window. The additional ARX-LS and teacher diagnostics remain in the raw output. Per-window relative support is min-max normalized; equal scores become zero. The aligned means exclude invalid candidate offsets. True labels are used only for evaluation and alignment. The TANO label is the rounded action, not a replacement by policy argmax.
 
 Outputs: `results/evidence/<mechanism>/<seed>/<timestamp>/`. For Fig. 17 and Table 13, provide one analysis directory (or its `candidate_evidence.npz`) for each mechanism and seed (15 total):
 
@@ -49,14 +49,14 @@ The summary writes `aligned.csv`, `decision_by_seed.csv`, `decision.csv`, and a 
 
 ## E7: cross-process evaluation
 
-E7 compares TempoAnno with the two strongest E1 learning baselines, Supervised TCN and TimeSiam, on `data/Batch-Distillation`. All three methods are trained independently on this dataset, not transferred from TEP. The same 20 fixed references are used by every seed. The UL training and test splits contain 1,716 and 454 windows respectively. Evaluation truth is separate from training observations. Delay errors are in seconds; the 431 adjacent test pairs are computed within records.
+E7 compares TANO with the two strongest E1 learning baselines, Supervised TCN and TimeSiam, on `data/Batch-Distillation`. All three methods are trained independently on this dataset, not transferred from TEP. The same 20 fixed references are used by every seed. The UL training and test splits contain 1,716 and 454 windows respectively. Evaluation truth is separate from training observations. Delay errors are in seconds; the 431 adjacent test pairs are computed within records.
 
 ```bash
 python experiments/cross_process/code/dataset.py --require-truth
 python experiments/cross_process/run.py --jobs 3 --seeds 1 11 101 1001 2026
 ```
 
-The queue starts the three methods for seed 1, then dispatches the next task as a slot becomes free. Each run uses one CPU thread and a fresh model. TempoAnno uses three 100-epoch few-shot models, 174 warm-start updates, a 100-update refresh interval with 174 relation updates per refresh, and 1,200 decision updates. TCN uses 1,200 updates; TimeSiam uses 100 pretraining epochs and 50 fine-tuning epochs (learning rate 0.001). The fixed endpoint is evaluated; test labels do not select checkpoints.
+The queue starts the three methods for seed 1, then dispatches the next task as a slot becomes free. Each run uses one CPU thread and a fresh model. TANO uses three 100-epoch few-shot models, 174 warm-start updates, a 100-update refresh interval with 174 relation updates per refresh, and 1,200 decision updates. TCN uses 1,200 updates; TimeSiam uses 100 pretraining epochs and 50 fine-tuning epochs (learning rate 0.001). The fixed endpoint is evaluated; test labels do not select checkpoints.
 
 Individual runs:
 
@@ -73,4 +73,4 @@ python experiments/cross_process/summary.py --run-dir results/E7/TIMESTAMP
 python experiments/cross_process/summary.py --run-dir results/E7/TIMESTAMP --plots
 ```
 
-The summary requires all five seeds and reports the sample standard deviation across seeds in `aggregate.csv`; `seed_summary.csv` contains individual results. The optional figure displays seed-level variation. Internal candidate scores, anchors, local labels and decision corrections remain available in the TempoAnno run outputs. The main comparison includes only the three complete methods. Plotting is optional (`--plots` for individual runs or the summary) so the default training/evaluation path does not import a plotting backend. No previously fitted models or numerical results are bundled with E7.
+The summary requires all five seeds and reports the sample standard deviation across seeds in `aggregate.csv`; `seed_summary.csv` contains individual results. The optional figure displays seed-level variation. Internal candidate scores, anchors, local labels and decision corrections remain available in the TANO run outputs. The main comparison includes only the three complete methods. Plotting is optional (`--plots` for individual runs or the summary) so the default training/evaluation path does not import a plotting backend. No previously fitted models or numerical results are bundled with E7.

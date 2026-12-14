@@ -2,7 +2,7 @@
 
 The implementations are adapted to the continuous delay-labeling task. These references identify the published methods and design principles, not a claim that the original software has been reproduced exactly. Dataset provenance and construction references are listed in [data/README.md](data/README.md#sources).
 
-## TempoAnno
+## TANO
 
 - HyRSM++: Wang et al. (2024). [HyRSM++: Hybrid relation guided temporal set matching for few-shot action recognition](https://doi.org/10.1016/j.patcog.2023.110110). *Pattern Recognition*, 147, 110110.
 - sLSTM: Beck et al. (2024). [xLSTM: Extended Long Short-Term Memory](https://arxiv.org/abs/2405.04517). *Advances in Neural Information Processing Systems*, 37.

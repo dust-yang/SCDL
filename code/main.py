@@ -1,4 +1,4 @@
-"""Run TempoAnno."""
+"""Run TANO."""
 import argparse
 import json
 import os
@@ -83,7 +83,7 @@ def main():
             parser.error('updates and interval must be multiples of 25')
         run = args.results_dir.resolve() / mechanism / str(seed) / datetime.now().strftime('%Y%m%d%H%M%S')
         run.mkdir(parents=True, exist_ok=False)
-        cfg = dict(framework='TempoAnno', mechanism=mechanism, device=device, parameters=params, data_dir=str(data),
+        cfg = dict(framework='TANO', mechanism=mechanism, device=device, parameters=params, data_dir=str(data),
                    fewshot_seeds=[seed, seed+1, seed+2])
         save_json(run / 'config.json', cfg)
 

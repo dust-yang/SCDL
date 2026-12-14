@@ -1,4 +1,4 @@
-"""Reuse the fixed TempoAnno reader without accessing UL labels during training."""
+"""Reuse the fixed TANO reader without accessing UL labels during training."""
 import os,sys
 from pathlib import Path
 import numpy as np

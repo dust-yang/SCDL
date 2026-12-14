@@ -1,4 +1,4 @@
-"""Run TempoAnno."""
+"""Run TANO."""
 import argparse
 import json
 import os
@@ -87,7 +87,7 @@ def main():
         from fold import prepare_fold
         data = run / 'data'
         prepare_fold(source, data, held)
-        cfg = dict(framework='TempoAnno', device=device, mechanism='ARX', held_mode=held, parameters=params, data_dir=str(data),
+        cfg = dict(framework='TANO', device=device, mechanism='ARX', held_mode=held, parameters=params, data_dir=str(data),
                    fewshot_seeds=[seed, seed+1, seed+2])
         save_json(run / 'config.json', cfg)
 

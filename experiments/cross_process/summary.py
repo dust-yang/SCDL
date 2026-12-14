@@ -25,7 +25,7 @@ def summarize(root, plots=False):
     for seed in SEEDS:
         runs = list((root/'tempo'/str(seed)).glob('*/status.json'))
         if len(runs) != 1 or any(read(runs[0]).get(p) != 'complete' for p in ('fewshot','train','test','conlabel')):
-            raise ValueError(f'TempoAnno seed {seed}: expected exactly one completed run')
+            raise ValueError(f'TANO seed {seed}: expected exactly one completed run')
         run = runs[0].parent
         cfg = read(run/'config.json')['parameters']
         if any(cfg[k] != v for k,v in dict(seed=seed, epochs=100, warm=174, updates=1200, refresh_steps=174, interval=100).items()):
@@ -33,7 +33,7 @@ def summarize(root, plots=False):
         end = next(r for r in read(run/'test/metrics.json') if r['tag']=='1200_pre')
         if end['windows'] != 454:
             raise ValueError(f'Unexpected evaluation count: {run}')
-        rows.append(dict(method='TempoAnno',seed=seed,**{k:end['rl'][k] for k in METRICS}))
+        rows.append(dict(method='TANO',seed=seed,**{k:end['rl'][k] for k in METRICS}))
         for method, name in [('tcn','Supervised TCN'),('timesiam','TimeSiam')]:
             folder = root/'baselines'/method/str(seed)
             final = folder/read(folder/'final.json')['directory']
@@ -48,7 +48,7 @@ def summarize(root, plots=False):
             rows.append(dict(method=name,seed=seed,acc=m['accuracy'],**{k:m[k] for k in METRICS[1:]}))
     for row in rows:
         row['acc'] *= 100
-    methods = ('Supervised TCN','TimeSiam','TempoAnno')
+    methods = ('Supervised TCN','TimeSiam','TANO')
     aggregate = []
     for method in methods:
         group = [r for r in rows if r['method']==method]
@@ -69,7 +69,7 @@ def summarize(root, plots=False):
                 vals = [r[key] for r in rows if r['method']==m]
                 ax.scatter([i]*len(vals),vals,alpha=.7)
                 ax.errorbar(i,statistics.mean(vals),yerr=statistics.stdev(vals),fmt='k_',capsize=3)
-            ax.set_xticks(range(3),['TCN','TimeSiam','TempoAnno'],rotation=20)
+            ax.set_xticks(range(3),['TCN','TimeSiam','TANO'],rotation=20)
             ax.set_ylabel(label)
         fig.tight_layout(); fig.savefig(root/'performance.png',dpi=180); plt.close(fig)
 

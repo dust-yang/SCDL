@@ -22,7 +22,7 @@ Each mechanism (`ARX`, `SOPDT`, `Wiener-Hammerstein`) has the same directory str
     pointwise_truth/    sample-level delays for DL and UL records
 ```
 
-Each mechanism contains 48 observation files, 24 DL label files, 24 UL window-label files and 48 pointwise truth files. The window labels are used for numerical evaluation; pointwise truth preserves the original dataset annotation. Neither is used as UL supervision in TempoAnno.
+Each mechanism contains 48 observation files, 24 DL label files, 24 UL window-label files and 48 pointwise truth files. The window labels are used for numerical evaluation; pointwise truth preserves the original dataset annotation. Neither is used as UL supervision in TANO.
 
 The main split uses 20 DL labels (Modes 1–5), 1,065 UL training windows and 426 test windows (355 seen, 71 unseen). The four Mode 6 DL references and three `UL_unused` records are retained for alternate operating-condition splits; they are not used by main training. E4 uses them only when Mode 6 is among the five training modes. The supplied training code uses a fixed record order. Each DL record contains 125 samples and each long record contains 7,201 samples.
 
@@ -55,7 +55,7 @@ y[n] = s[n] + epsilon[n]
 
 with `a=0.680672`, `K=1.421053`, `f(z)=z` (SOPDT) or `f(z)=c*tanh(z/c)`, `c=0.5` (Wiener–Hammerstein). Linear time scale and steady-state gain are matched to ARX; the nonlinear mapping has unit derivative at zero. The state persists across windows. These are construction settings, not identified parameters of the original TEP plant. The supplied archives contain fixed arrays but not the original generation scripts; the complete initialization and random-number implementation of the alternative response models are not reconstructed here. The numerical SOPDT/W–H settings above follow the manuscript.
 
-Across the supplied datasets, the input arrays, record identities, time axes, history masks and injected window delays are identical; the output arrays differ. Only the response mechanism changes in E5. Train TempoAnno independently on each mechanism. Construction parameters are not model inputs.
+Across the supplied datasets, the input arrays, record identities, time axes, history masks and injected window delays are identical; the output arrays differ. Only the response mechanism changes in E5. Train TANO independently on each mechanism. Construction parameters are not model inputs.
 
 ## Sources
 

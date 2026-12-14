@@ -1,4 +1,4 @@
-"""Annotate observed I/O with a saved TempoAnno model."""
+"""Annotate observed I/O with a saved TANO model."""
 import argparse
 import csv
 import json

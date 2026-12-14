@@ -1,8 +1,8 @@
 # Label reuse
 
-E3.1 evaluates automatic delays as supervisory information for independent MLP and RF models. Human-only uses the selected true labels; Human + TempoAnno fills the remaining positions with fixed automatic labels. Ratios are 0, 10, 25, 50, 75 and 100%; 0% has only automatic labels and 100% is shared. Nested label subsets are identical across models. The simulated human-label budget excludes the 20 original TempoAnno references.
+E3.1 evaluates automatic delays as supervisory information for independent MLP and RF models. Human-only uses the selected true labels; Human + TANO fills the remaining positions with fixed automatic labels. Ratios are 0, 10, 25, 50, 75 and 100%; 0% has only automatic labels and 100% is shared. Nested label subsets are identical across models. The simulated human-label budget excludes the 20 original TANO references.
 
-E3.2 evaluates Raw, TempoAnno and Oracle I/O alignment with LSTM and TSMixer-style networks. Each model predicts the response at the last index of a 25-sample input history, with stride one and identical target indices. This is offline response modeling using previously annotated records, not online forecasting with unknown response observations. The reference labels are used only for Oracle alignment and evaluation in E3.2.
+E3.2 evaluates Raw, TANO and Oracle I/O alignment with LSTM and TSMixer-style networks. Each model predicts the response at the last index of a 25-sample input history, with stride one and identical target indices. This is offline response modeling using previously annotated records, not online forecasting with unknown response observations. The reference labels are used only for Oracle alignment and evaluation in E3.2.
 
 ## Inputs and execution
 
