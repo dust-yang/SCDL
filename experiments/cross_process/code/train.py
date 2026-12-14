@@ -116,7 +116,8 @@ def update_distribution(records, temperature, static_features):
 
 
 def check_reward_consistency(records, scalar_reward):
-    actions = nodes.flatten()
+    # Compare both implementations at the float32 action nodes used by Uni-RL.
+    actions = nodes.flatten().astype(np.float32).astype(np.float64)
     for record in records:
         indices = sorted(set([0, 1, 2] + np.flatnonzero(record["anchors"] >= 0).tolist()))
         contexts, reward_vectors, expected = [], [], []
@@ -134,8 +135,18 @@ def check_reward_consistency(records, scalar_reward):
             torch.as_tensor(np.asarray(reward_vectors), device=DEVICE),
             torch.as_tensor(actions[None], dtype=torch.float32, device=DEVICE).expand(len(indices), -1),
         ).cpu().numpy()
-        if not np.allclose(vector, np.asarray(expected), atol=1e-6):
-            raise AssertionError("Reward implementation mismatch")
+        expected = np.asarray(expected, dtype=np.float64)
+        if not (np.isfinite(vector).all() and np.isfinite(expected).all()):
+            raise AssertionError(f"Non-finite reward: {record['id']}")
+        close = np.isclose(vector, expected, rtol=1e-5, atol=1e-6)
+        if not close.all():
+            i, j = np.argwhere(~close)[0]
+            raise AssertionError(
+                f"Reward implementation mismatch: record={record['id']}, "
+                f"window={indices[i]}, action={actions[j]:.9g}, "
+                f"scalar={expected[i, j]:.9g}, batch={vector[i, j]:.9g}, "
+                f"abs_error={abs(vector[i, j] - expected[i, j]):.9g}"
+            )
 
 
 
