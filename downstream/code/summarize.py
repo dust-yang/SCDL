@@ -49,7 +49,7 @@ def plots31(rows,out):
         d={r['group']:r for r in rows if r['model']==model}
         for j,key in enumerate(('test_mae','test_acc')):
             ax=axs[j,i]
-            for kind,label in [('human','Human-only'),('mixed','Human + SCDL')]:
+            for kind,label in [('human','Human-only'),('mixed','Human + TempoAnno')]:
                 pts=[(p,d.get('human_100' if p==100 else f'{kind}_{p}')) for p in RATIOS]
                 pts=[(p,r) for p,r in pts if r is not None]
                 if pts: ax.errorbar([p for p,r in pts],[r[key+'_mean'] for p,r in pts],yerr=[r[key+'_std'] or 0 for p,r in pts],marker='o',capsize=3,label=label)
@@ -65,7 +65,7 @@ def plots32(rows,out):
         for i,model in enumerate(MODELS['3.2']):
             d={r['group']:r for r in rows if r['model']==model}; groups=[g for g in GROUPS['3.2'] if g in d]
             if groups: ax.bar([GROUPS['3.2'].index(g)+(.34*i-.17) for g in groups],[d[g][key+'_mean'] for g in groups],.34,yerr=[d[g][key+'_std'] or 0 for g in groups],capsize=3,label=model)
-        ax.set_xticks(range(3),['Raw','SCDL','Oracle']); ax.set_ylabel(key.split('_')[1].upper()); ax.legend(); ax.grid(axis='y',alpha=.2)
+        ax.set_xticks(range(3),['Raw','TempoAnno','Oracle']); ax.set_ylabel(key.split('_')[1].upper()); ax.legend(); ax.grid(axis='y',alpha=.2)
     fig.tight_layout()
     for ext in ('png','svg'): fig.savefig(out/f'E3.2.{ext}',dpi=300)
     plt.close(fig)

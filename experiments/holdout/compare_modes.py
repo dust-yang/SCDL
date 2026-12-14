@@ -26,7 +26,7 @@ def main():
         cfg=json.loads((run/'config.json').read_text())
         held=cfg.get('held_mode',6); seed=cfg['parameters']['seed']
         if cfg['parameters']['updates']!=1200 or cfg.get('mechanism','ARX')!='ARX' or 'ablation' in cfg:
-            p.error('Use the fixed 1200-update ARX SCDL runs')
+            p.error('Use the fixed 1200-update ARX TempoAnno runs')
         if (held,seed) in records: p.error('Select one run per fold and seed')
         with np.load(run/'test'/'1200_pre.npz',allow_pickle=False) as v:
             by_mode={}

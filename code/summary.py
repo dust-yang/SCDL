@@ -54,7 +54,7 @@ def evaluate(run, data, tag, held):
     for split, mask in [('all', modes > 0), ('seen', modes != held), ('unseen', modes == held)]:
         y, b, a = truth[mask], local[mask], final[mask]
         row = dict(split=split, windows=int(y.size), teacher_acc=100*(teacher_pred[mask]==y).mean(), initial_acc=100*(initial[mask]==y).mean(), anchors=len(anchors), anchor_correct=correct, anchor_acc=100*correct/len(anchors) if anchors else float('nan'))
-        for name, p in [('local', b), ('scdl', a)]:
+        for name, p in [('local', b), ('tempo', a)]:
             e = p - y
             row.update({f'{name}_acc': 100 * (e == 0).mean(),
                         f'{name}_mae': np.abs(e).mean(),
@@ -86,13 +86,13 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--runs', nargs='+', type=Path)
     p.add_argument('--results-dir', type=Path, default=ROOT / 'results')
-    p.add_argument('--data-dir', type=Path, help='Alternative copy of the test data')
-    p.add_argument('--group', help='Group name for runs without experiment metadata')
+    p.add_argument('--data-dir', type=Path, help='Test data for relocated archives')
+    p.add_argument('--group', help='Group name for imported runs without experiment metadata')
     p.add_argument('--output', type=Path)
     p.add_argument('--updates', type=int, default=1200)
     p.add_argument('--device', choices=('cpu', 'cuda', 'auto'), default='cpu')
     args = p.parse_args()
-    os.environ['SCDL_DEVICE'] = args.device
+    os.environ['TEMPO_DEVICE'] = args.device
     runs = args.runs or sorted(f.parent for f in args.results_dir.rglob('config.json')
                                if (f.parent / 'test' / f'{args.updates}_pre.npz').is_file()
                                and (f.parent / 'status.json').is_file()
@@ -108,7 +108,7 @@ def main():
         held = cfg.get('held_mode', 6)
         group = cfg.get('mechanism') or next((part for part in reversed(run.parts) if part in ('ARX','SOPDT','Wiener-Hammerstein')), None) or args.group
         if not group:
-            p.error('Use --group for runs without experiment metadata')
+            p.error('Use --group for imported runs without experiment metadata')
         if group.startswith('Mode') and group != f'Mode{held}':
             raise ValueError('Imported held mode differs from its configuration')
         if group not in ('ARX','SOPDT','Wiener-Hammerstein'):

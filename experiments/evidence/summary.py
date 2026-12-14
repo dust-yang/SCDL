@@ -9,7 +9,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 MECHANISMS = ('ARX', 'SOPDT', 'Wiener-Hammerstein')
-METHODS = ('NCC', 'OE(1)', 'OE(2)', 'SCDL')
+METHODS = ('NCC', 'OE(1)', 'OE(2)', 'TempoAnno')
 SEEDS = {1, 11, 101, 1001, 2026}
 
 
@@ -27,7 +27,7 @@ def analyze(path):
         methods = v['methods'].astype(str).tolist()
         truth = v['truth'].astype(int)
         local = v['labels'][methods.index('sLSTM')].astype(int)
-        final = v['labels'][methods.index('SCDL')].astype(int)
+        final = v['labels'][methods.index('TempoAnno')].astype(int)
         s = v['raw_scores'][methods.index('sLSTM')]
         t = np.take_along_axis(s, truth[..., None], -1)
         rank = 1 + (s > t).sum(-1) + .5*((s == t).sum(-1)-1)

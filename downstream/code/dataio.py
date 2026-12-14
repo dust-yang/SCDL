@@ -7,7 +7,7 @@ ROOT=Path(__file__).resolve().parents[1]
 SEEDS=(1,11,101,1001,2026)
 RATIOS=(0,10,25,50,75,100)
 HISTORY=25
-GROUPS={'3.1':tuple([f'human_{p}' for p in RATIOS if p]+[f'mixed_{p}' for p in RATIOS if p<100]),'3.2':('raw','scdl','oracle')}
+GROUPS={'3.1':tuple([f'human_{p}' for p in RATIOS if p]+[f'mixed_{p}' for p in RATIOS if p<100]),'3.2':('raw','tempo','oracle')}
 MODELS={'3.1':('mlp','rf'),'3.2':('lstm','tsmixer')}
 
 def records():
@@ -28,9 +28,9 @@ def truth(rs,split):
     return out
 
 def teacher(seed,tr,te):
-    path=ROOT/'labels'/str(seed)/'scdl.csv'
+    path=ROOT/'labels'/str(seed)/'tempo.csv'
     manifest=json.loads((ROOT/'labels'/'manifest.json').read_text())
-    assert hashlib.sha256(path.read_bytes()).hexdigest()==manifest[str(seed)]['scdl']['sha256']
+    assert hashlib.sha256(path.read_bytes()).hexdigest()==manifest[str(seed)]['tempo']['sha256']
     expected={**dict.fromkeys(keys(tr),'train'),**dict.fromkeys(keys(te),'test')}; out={}
     with path.open(newline='',encoding='utf8') as f:
         for row in csv.DictReader(f):

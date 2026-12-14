@@ -1,4 +1,4 @@
-"""Run a phase using experiment-specific modules before shared SCDL modules."""
+"""Run a phase using experiment-specific modules before shared TempoAnno modules."""
 import runpy
 import sys
 from pathlib import Path

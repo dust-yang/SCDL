@@ -1,4 +1,4 @@
-"""Annotate observed I/O with a saved SCDL model."""
+"""Annotate observed I/O with a saved TempoAnno model."""
 import argparse
 import csv
 import json
@@ -14,7 +14,7 @@ sys.path.append(str(Path(__file__).resolve().parents[2] / "code"))
 def annotate(run, inputs=None, checkpoint=None, output=None):
     cfg = json.loads((run / 'config.json').read_text(encoding='utf-8'))
     os.environ['TEP_DATA'] = cfg['data_dir']
-    os.environ['SCDL_DEVICE'] = cfg.get('device', 'cpu')
+    os.environ['TEMPO_DEVICE'] = cfg.get('device', 'cpu')
     from dataset import load_observation, visible_records, STEP_MINUTES
     from slstm import RelationSLSTM
     from train import DEVICE, build_cache, encode, build_relation_record, update_distribution, set_decision_features

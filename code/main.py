@@ -1,4 +1,4 @@
-"""Run SCDL."""
+"""Run TempoAnno."""
 import argparse
 import json
 import os
@@ -83,21 +83,21 @@ def main():
             parser.error('updates and interval must be multiples of 25')
         run = args.results_dir.resolve() / mechanism / str(seed) / datetime.now().strftime('%Y%m%d%H%M%S')
         run.mkdir(parents=True, exist_ok=False)
-        cfg = dict(framework='SCDL', mechanism=mechanism, device=device, parameters=params, data_dir=str(data),
+        cfg = dict(framework='TempoAnno', mechanism=mechanism, device=device, parameters=params, data_dir=str(data),
                    fewshot_seeds=[seed, seed+1, seed+2])
         save_json(run / 'config.json', cfg)
 
     status_file = run / 'status.json'
     status = json.loads(status_file.read_text(encoding='utf-8')) if status_file.exists() else {}
     env = os.environ.copy()
-    env.update(TEP_DATA=str(data), SCDL_DEVICE=device, MPLBACKEND='Agg', PYTHONUNBUFFERED='1')
+    env.update(TEP_DATA=str(data), TEMPO_DEVICE=device, MPLBACKEND='Agg', PYTHONUNBUFFERED='1')
     phases = PHASES if args.phase == 'all' else (args.phase,)
     if args.skip_test:
         if args.phase != 'all':
             parser.error('--skip-test requires --phase all')
         phases = tuple(p for p in phases if p != 'test')
     if 'test' in phases and not (data / 'evaluation' / 'window_labels' / 'UL_test').is_dir():
-        parser.error('Evaluation labels are missing; restore data/*/evaluation or use --skip-test')
+        parser.error('Evaluation labels are missing; install the evaluation data or use --skip-test')
     for phase in phases:
         if phase in ('train', 'test', 'conlabel'):
             previous = 'fewshot' if phase == 'train' else 'train'

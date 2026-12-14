@@ -24,7 +24,7 @@ CANDIDATES = np.arange(MAX_LAG + 1)
 
 def compute_device():
     import torch
-    name = os.environ.get("SCDL_DEVICE", "cpu")
+    name = os.environ.get("TEMPO_DEVICE", "cpu")
     if name == "auto":
         name = "cuda" if torch.cuda.is_available() else "cpu"
     if name == "cuda" and not torch.cuda.is_available():

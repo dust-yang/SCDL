@@ -185,12 +185,12 @@ def main():
     if a.repeats<1 or len(set(a.seeds))!=len(a.seeds): p.error('Use positive repeats and distinct seeds')
     if min(a.threads,a.pre_epochs,a.tcn_updates,a.hpl_epochs,a.infer_batch)<1 or not 0<a.fine_lr or any(s<0 for s in a.seeds): p.error('Invalid training configuration')
     if not (data/'dataset_manifest.json').is_file(): p.error('TEP data directory not found')
-    if not (data/'evaluation'/'window_labels'/'UL_test').is_dir(): p.error('Evaluation labels are missing from the dataset')
+    if not (data/'evaluation'/'window_labels'/'UL_test').is_dir(): p.error('Install the evaluation data before running the baselines')
     if a.fast_cuda and (a.device!='cuda' or a.method in WEAK): p.error('--fast-cuda is for external CUDA learning baselines')
     if a.method not in WEAK and a.device=='cuda':
         import torch
         if not torch.cuda.is_available(): p.error('CUDA unavailable; install CUDA-enabled PyTorch or use --device cpu')
-    env=dict(os.environ,TEP_DATA=str(data),CUBLAS_WORKSPACE_CONFIG=':4096:8',SCDL_FAST_CUDA='1' if a.fast_cuda else '0')
+    env=dict(os.environ,TEP_DATA=str(data),CUBLAS_WORKSPACE_CONFIG=':4096:8',TEMPO_FAST_CUDA='1' if a.fast_cuda else '0')
     if a.phase=='final' and not a.run_dir: p.error('--phase final requires --run-dir')
     root=a.run_dir.resolve() if a.run_dir else results/datetime.now().strftime('%Y%m%d%H%M%S_%f')
     root.mkdir(parents=True,exist_ok=True); print('Results:',root,flush=True)

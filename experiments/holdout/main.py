@@ -1,4 +1,4 @@
-"""Run SCDL."""
+"""Run TempoAnno."""
 import argparse
 import json
 import os
@@ -72,7 +72,7 @@ def main():
                   for key, value in DEFAULTS.items()}
         source = (args.data_dir or ROOT / 'data' / 'ARX').resolve()
         if not (source / 'evaluation/window_labels/UL_test').is_dir():
-            parser.error('Evaluation labels are missing from the dataset')
+            parser.error('Install the evaluation assets before preparing a fold')
         held = args.held_mode or 6
         seed = params['seed']
         device = args.device or 'cpu'
@@ -87,14 +87,14 @@ def main():
         from fold import prepare_fold
         data = run / 'data'
         prepare_fold(source, data, held)
-        cfg = dict(framework='SCDL', device=device, mechanism='ARX', held_mode=held, parameters=params, data_dir=str(data),
+        cfg = dict(framework='TempoAnno', device=device, mechanism='ARX', held_mode=held, parameters=params, data_dir=str(data),
                    fewshot_seeds=[seed, seed+1, seed+2])
         save_json(run / 'config.json', cfg)
 
     status_file = run / 'status.json'
     status = json.loads(status_file.read_text(encoding='utf-8')) if status_file.exists() else {}
     env = os.environ.copy()
-    env.update(TEP_DATA=str(data), SCDL_DEVICE=device, MPLBACKEND='Agg', PYTHONUNBUFFERED='1')
+    env.update(TEP_DATA=str(data), TEMPO_DEVICE=device, MPLBACKEND='Agg', PYTHONUNBUFFERED='1')
     phases = PHASES if args.phase == 'all' else (args.phase,)
     for phase in phases:
         if phase in ('train', 'test', 'conlabel'):

@@ -31,7 +31,7 @@ def setup(seed, device, threads):
     torch.set_num_threads(threads)
     torch.manual_seed(seed)
     np.random.seed(seed)
-    deterministic = not (device == 'cuda' and os.environ.get('SCDL_FAST_CUDA') == '1')
+    deterministic = not (device == 'cuda' and os.environ.get('TEMPO_FAST_CUDA') == '1')
     torch.use_deterministic_algorithms(deterministic, warn_only=(device == 'cuda'))
     torch.backends.cudnn.benchmark = False
     torch.backends.cudnn.deterministic = deterministic

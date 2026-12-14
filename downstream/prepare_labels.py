@@ -1,4 +1,4 @@
-"""Export E3 label inputs from a completed SCDL ARX run."""
+"""Export E3 label inputs from a completed TempoAnno ARX run."""
 import argparse
 import csv
 import hashlib
@@ -36,7 +36,7 @@ def main():
                 expected.update((split, path.stem, k) for k in range((len(data['x'])-25)//100))
     if len(rows) != len(expected) or {r[:3] for r in rows} != expected or any(not 0 <= r[3] <= 25 for r in rows):
         raise ValueError('Label coverage or delay range differs from E3')
-    out = ROOT / 'labels' / str(seed) / 'scdl.csv'
+    out = ROOT / 'labels' / str(seed) / 'tempo.csv'
     if out.exists():
         raise FileExistsError(f'{out} already exists; archive it before replacing')
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -46,7 +46,7 @@ def main():
         writer.writerows(sorted(rows))
     manifest = ROOT / 'labels' / 'manifest.json'
     contents = json.loads(manifest.read_text()) if manifest.exists() else {}
-    contents[str(seed)] = {'scdl': {'sha256': hashlib.sha256(out.read_bytes()).hexdigest()}}
+    contents[str(seed)] = {'tempo': {'sha256': hashlib.sha256(out.read_bytes()).hexdigest()}}
     manifest.write_text(json.dumps(contents, indent=2) + '\n')
     print(out)
 

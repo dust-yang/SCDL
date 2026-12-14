@@ -34,7 +34,7 @@ def evaluate(run, data, tag, held):
     for split, mask in [('all', modes > 0), ('seen', modes != held), ('unseen', modes == held)]:
         y, b, a = truth[mask], local[mask], final[mask]
         row = dict(split=split, windows=int(y.size))
-        for name, p in [('local', b), ('scdl', a)]:
+        for name, p in [('local', b), ('tempo', a)]:
             e = p - y
             row.update({f'{name}_acc': 100 * (e == 0).mean(),
                         f'{name}_mae': np.abs(e).mean(),
@@ -66,8 +66,8 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--runs', nargs='+', type=Path)
     p.add_argument('--results-dir', type=Path, default=ROOT / 'results' / 'holdout')
-    p.add_argument('--data-dir', type=Path, help='Alternative copy of the test data')
-    p.add_argument('--group', help='Group name for runs without experiment metadata')
+    p.add_argument('--data-dir', type=Path, help='Test data for relocated archives')
+    p.add_argument('--group', help='Group name for imported runs without experiment metadata')
     p.add_argument('--output', type=Path)
     p.add_argument('--updates', type=int, default=1200)
     args = p.parse_args()
@@ -85,7 +85,7 @@ def main():
         held = cfg.get('held_mode', 6)
         group = f'Mode{held}' if 'held_mode' in cfg else args.group or ('Mode6' if cfg.get('mechanism') == 'ARX' else None)
         if not group:
-            p.error('Use --group for runs without experiment metadata')
+            p.error('Use --group for imported runs without experiment metadata')
         if group.startswith('Mode') and group != f'Mode{held}':
             raise ValueError('Imported held mode differs from its configuration')
         data = args.data_dir or Path(cfg['data_dir'])

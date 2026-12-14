@@ -172,12 +172,13 @@ def main():
     seed = cfg['parameters']['seed']
     mechanism = args.mechanism or cfg.get('mechanism')
     if mechanism is None:
-        p.error('Specify --mechanism when the run configuration has no mechanism field')
+        # Older archives have no explicit mechanism field.
+        p.error('Specify --mechanism for an original TempoAnno archive')
     if cfg.get('mechanism', mechanism) != mechanism:
         p.error('Mechanism differs from the saved run')
     data = (args.data_dir or ROOT/'data'/mechanism).resolve()
     os.environ['TEP_DATA'] = str(data)
-    os.environ['SCDL_DEVICE'] = 'cpu'
+    os.environ['TEMPO_DEVICE'] = 'cpu'
     from dataset import load_observation, window
     tag = f"{cfg['parameters']['updates']}_pre"
     with np.load(run/'test'/f'{tag}.npz', allow_pickle=False) as v:
@@ -207,7 +208,7 @@ def main():
         teacher = HyRSMFeatures(seed, ck)
         s = np.stack([teacher.encode(r, return_embeddings=False)[0] for r in records])
         names.append('HyRSM++'); scores.append(s); labels.append(s.argmax(-1))
-    names.extend(['sLSTM','SCDL'])
+    names.extend(['sLSTM','TempoAnno'])
     scores.extend([combined, policy]); labels.extend([local, final])
     scores, labels = np.stack(scores), np.stack(labels)
     if not np.isfinite(scores).all():

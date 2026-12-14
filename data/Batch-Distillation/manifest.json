@@ -1,0 +1,35 @@
+{
+  "reference_order": [
+    "Run007_8",
+    "Run008_3",
+    "Run026_2",
+    "Run027_5",
+    "Run062_5",
+    "Run063_10",
+    "Run068_18",
+    "Run069_12",
+    "Run070_6",
+    "Run072_21",
+    "Run073_2",
+    "Run078_0",
+    "Run078_1",
+    "Run079_12",
+    "Run079_16",
+    "Run080_13",
+    "Run081_6",
+    "Run113_0",
+    "Run114_51",
+    "Run115_8"
+  ],
+  "counts": {
+    "UL_train": 1716,
+    "UL_test": 454
+  },
+  "excluded_empty": [
+    "Run002"
+  ],
+  "reference_selection_seed": 1,
+  "window": 240,
+  "max_lag": 90,
+  "sampling_seconds": 1
+}

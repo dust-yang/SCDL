@@ -48,9 +48,9 @@ def run(task,name,group,tr,te,auto,norm,a,dev,stamp):
         x,xt=relation_features(x),relation_features(xt)
         x=x[chosen]; it=keys(te); fn=RelationMLP
         config.update(human_count=int(manual.sum()),auto_count=int(len(manual)-manual.sum()),human_ratio=int(group.split('_')[1]))
-        write_csv(out/'training_labels.csv',[dict(record_id=ids[i][0],window_idx=ids[i][1],tau_steps=int(v),source='human' if h else 'scdl') for i,v,h in zip(chosen,y,manual)])
+        write_csv(out/'training_labels.csv',[dict(record_id=ids[i][0],window_idx=ids[i][1],tau_steps=int(v),source='human' if h else 'tempo') for i,v,h in zip(chosen,y,manual)])
     else:
-        label_train=truth(tr,'UL_train') if group=='oracle' else auto if group=='scdl' else None
+        label_train=truth(tr,'UL_train') if group=='oracle' else auto if group=='tempo' else None
         x,y,ids=responses(tr,norm,label_train); fn=lambda:make(name,1,1,HISTORY)
         config.update(target='response at aligned time',input='input history only',stride=1)
     dump(out/'config.json',config)
@@ -74,7 +74,7 @@ def run(task,name,group,tr,te,auto,norm,a,dev,stamp):
         test_metrics,raw,top=relation_metrics(logits,yt)
         write_csv(out/'predictions.csv',[dict(record_id=r,window_idx=k,truth=int(t),raw_tau=float(p),top1=int(v)) for (r,k),t,p,v in zip(it,yt,raw,top)])
     else:
-        label_test=truth(te,'UL_test') if group=='oracle' else auto if group=='scdl' else None
+        label_test=truth(te,'UL_test') if group=='oracle' else auto if group=='tempo' else None
         xt,yt,it=responses(te,norm,label_test); mu,sd=norm[1]
         p=predict(net,xt,dev)*sd+mu; yt=yt*sd+mu
         train_metrics=metrics(predict(net,x,dev)*sd+mu,y*sd+mu); test_metrics=metrics(p,yt)

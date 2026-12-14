@@ -118,8 +118,8 @@ def train_hyrsm(
     pairs = {key: value.to(DEVICE) for key, value in pairs.items()}
     optimizer = torch.optim.AdamW(
         model.parameters(),
-        lr=float(os.environ.get("SCDL_FEWSHOT_LR", "0.001")),
-        weight_decay=float(os.environ.get("SCDL_FEWSHOT_WEIGHT_DECAY", "0.0001")),
+        lr=float(os.environ.get("TEMPO_FEWSHOT_LR", "0.001")),
+        weight_decay=float(os.environ.get("TEMPO_FEWSHOT_WEIGHT_DECAY", "0.0001")),
     )
     rng = np.random.default_rng(seed)
     history = []

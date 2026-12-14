@@ -16,7 +16,7 @@ def prepare_fold(source, target, held):
                 raise ValueError(f'Duplicate record: {key}')
             records[key] = (folder, path.name)
     if len(records) != 48:
-        raise ValueError('Expected all 48 records')
+        raise ValueError('Expected all 48 original records')
 
     def swap(stem):
         mode, kind, run, _ = stem.split('_')

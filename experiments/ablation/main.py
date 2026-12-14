@@ -1,4 +1,4 @@
-"""Run SCDL."""
+"""Run TempoAnno."""
 import argparse
 import hashlib
 import json
@@ -154,7 +154,7 @@ def main():
         except FileExistsError:
             run = parent / datetime.now().strftime('%Y%m%d%H%M%S%f')
             run.mkdir(parents=True, exist_ok=False)
-        cfg = dict(framework='SCDL', device=device, mechanism='ARX', ablation=ablation, parameters=params, data_dir=str(data),
+        cfg = dict(framework='TempoAnno', device=device, mechanism='ARX', ablation=ablation, parameters=params, data_dir=str(data),
                    fewshot_seeds=[seed, seed+1, seed+2], training_data_sha256=data_hash)
         if source is not None:
             cfg['fewshot_source'] = str(source)
@@ -163,10 +163,10 @@ def main():
     status_file = run / 'status.json'
     status = json.loads(status_file.read_text(encoding='utf-8')) if status_file.exists() else {}
     env = os.environ.copy()
-    env.update(TEP_DATA=str(data), SCDL_DEVICE=device, MPLBACKEND='Agg', PYTHONUNBUFFERED='1')
+    env.update(TEP_DATA=str(data), TEMPO_DEVICE=device, MPLBACKEND='Agg', PYTHONUNBUFFERED='1')
     phases = PHASES if args.phase == 'all' else (args.phase,)
     if 'test' in phases and not (data / 'evaluation/window_labels/UL_test').is_dir():
-        parser.error('Evaluation labels are missing from the dataset')
+        parser.error('Install the evaluation assets before running evaluation')
     for phase in phases:
         if phase in ('train', 'test', 'conlabel'):
             previous = 'fewshot' if phase == 'train' else 'train'

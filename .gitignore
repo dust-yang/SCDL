@@ -9,3 +9,5 @@ results/
 .env
 .DS_Store
 Thumbs.db
+
+raw/
