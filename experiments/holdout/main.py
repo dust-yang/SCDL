@@ -8,8 +8,7 @@ from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULTS = dict(seed=1, epochs=100, warm=174, updates=1200,
-                refresh_steps=174, interval=100)
+DEFAULTS = json.loads((ROOT / 'experiments/configs/tep.json').read_text())
 PHASES = ('fewshot', 'train', 'test', 'conlabel')
 
 
@@ -17,18 +16,9 @@ def save_json(path, value):
     path.write_text(json.dumps(value, indent=2) + '\n', encoding='utf-8')
 
 
-def run_phase(phase, args, env, log):
+def run_phase(phase, args, env):
     command = [sys.executable, '-u', str(ROOT / 'experiments' / 'run_phase.py'), 'holdout', phase, *map(str, args)]
-    with log.open('w', encoding='utf-8') as f:
-        with subprocess.Popen(command, cwd=ROOT, env=env, stdout=subprocess.PIPE,
-                              stderr=subprocess.STDOUT, text=True,
-                              encoding='utf-8', errors='replace') as process:
-            for line in process.stdout:
-                print(line, end='', flush=True)
-                f.write(line)
-                f.flush()
-            if process.wait():
-                raise subprocess.CalledProcessError(process.returncode, command)
+    subprocess.run(command, cwd=ROOT, env=env, check=True)
 
 
 def main():
@@ -38,7 +28,7 @@ def main():
     parser.add_argument('--held-mode', type=int, choices=range(1, 7))
     parser.add_argument('--data-dir', type=Path)
     parser.add_argument('--device', choices=('cpu', 'cuda', 'auto'))
-    parser.add_argument('--results-dir', type=Path, default=ROOT / 'results' / 'holdout')
+    parser.add_argument('--results-dir', type=Path, default=ROOT / 'outputs' / 'holdout')
     parser.add_argument('--input', nargs='+', type=Path)
     for key, value in DEFAULTS.items():
         parser.add_argument('--' + key.replace('_', '-'), type=int,
@@ -94,8 +84,8 @@ def main():
     status_file = run / 'status.json'
     status = json.loads(status_file.read_text(encoding='utf-8')) if status_file.exists() else {}
     env = os.environ.copy()
-    env.update(TEP_DATA=str(data), TEMPO_DEVICE=device, MPLBACKEND='Agg', PYTHONUNBUFFERED='1')
-    phases = PHASES if args.phase == 'all' else (args.phase,)
+    env.update(TEP_DATA=str(data), TANO_DEVICE=device, MPLBACKEND='Agg', PYTHONUNBUFFERED='1')
+    phases = (('fewshot', 'train', 'test', 'conlabel') if args.input else ('fewshot', 'train', 'test')) if args.phase == 'all' else (args.phase,)
     for phase in phases:
         if phase in ('train', 'test', 'conlabel'):
             previous = 'fewshot' if phase == 'train' else 'train'
@@ -114,7 +104,7 @@ def main():
         if phase == 'conlabel' and args.input:
             command += ['--input', *[path.resolve() for path in args.input]]
         try:
-            run_phase(phase, command, env, run / f'{phase}.log')
+            run_phase(phase, command, env)
         except Exception:
             status[phase] = 'failed'
             save_json(status_file, status)

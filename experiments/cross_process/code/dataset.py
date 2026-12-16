@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[3]
-DATA = Path(os.environ.get('TEMPO_BD_DATA', ROOT/'data/Batch-Distillation'))
+DATA = Path(os.environ.get('TANO_BD_DATA', ROOT/'data/Batch-Distillation'))
 MAX_LAG = 90
 WINDOW = 240
 STEP_MINUTES = 1/60
@@ -19,7 +19,7 @@ CANDIDATES = np.arange(N_CANDIDATES)
 
 def compute_device():
     import torch
-    return torch.device(os.environ.get('TEMPO_DEVICE', 'cpu'))
+    return torch.device(os.environ.get('TANO_DEVICE', 'cpu'))
 
 
 @dataclass(frozen=True)

@@ -10,8 +10,7 @@ from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULTS = dict(seed=1, epochs=100, warm=174, updates=1200,
-                refresh_steps=174, interval=100)
+DEFAULTS = json.loads((ROOT / 'experiments/configs/tep.json').read_text())
 PHASES = ('fewshot', 'train', 'test', 'conlabel')
 ABLATIONS = ('full', 'A1', 'A2', 'A3', 'B', 'C')
 
@@ -82,7 +81,7 @@ def main():
     parser.add_argument('--run-dir', type=Path)
     parser.add_argument('--data-dir', type=Path)
     parser.add_argument('--device', choices=('cpu', 'cuda', 'auto'))
-    parser.add_argument('--results-dir', type=Path, default=ROOT / 'results' / 'ablation')
+    parser.add_argument('--results-dir', type=Path, default=ROOT / 'outputs' / 'ablation')
     parser.add_argument('--input', nargs='+', type=Path)
     for key, value in DEFAULTS.items():
         parser.add_argument('--' + key.replace('_', '-'), type=int,
@@ -163,7 +162,7 @@ def main():
     status_file = run / 'status.json'
     status = json.loads(status_file.read_text(encoding='utf-8')) if status_file.exists() else {}
     env = os.environ.copy()
-    env.update(TEP_DATA=str(data), TEMPO_DEVICE=device, MPLBACKEND='Agg', PYTHONUNBUFFERED='1')
+    env.update(TEP_DATA=str(data), TANO_DEVICE=device, MPLBACKEND='Agg', PYTHONUNBUFFERED='1')
     phases = PHASES if args.phase == 'all' else (args.phase,)
     if 'test' in phases and not (data / 'evaluation/window_labels/UL_test').is_dir():
         parser.error('Install the evaluation assets before running evaluation')

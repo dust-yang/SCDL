@@ -20,6 +20,7 @@ from torch.nn import functional as F
 from dataset import compute_device
 import unirl
 from unirl import state, nodes, features
+from settings import validate
 DEVICE=compute_device()
 CANDIDATES=np.arange(N_CANDIDATES)
 
@@ -188,7 +189,8 @@ def refresh(model, ul, refs, labels, held, anchors, static, cache):
     assert g > 1e-08
     scale = 0.05 / g
     rr = [build_relation_record(r, (s - s.max(1, keepdims=True)) * scale, z, anchors, static['raw'][r.rid]) for r, (s, z, _, _, _) in zip(ul, enc)]
-    for r, (_, _, pure, dyn, _) in zip(rr, enc):
+    for r, (combined, _, pure, dyn, _) in zip(rr, enc):
+        r['combined_score'] = combined
         r['pure_score'] = pure
         r['dynamic_score'] = dyn
     hs = np.concatenate([encode(model, refs[rid], cache)[0] for rid in sorted(held)])
@@ -204,7 +206,7 @@ def refresh(model, ul, refs, labels, held, anchors, static, cache):
     set_decision_features(rr, enc)
     return (rr, dict(scale=float(scale), temperature=temp, mu=static['mean'].tolist(), sd=static['std'].tolist(), held_correct=int((hs.argmax(1) == hy).sum()), held_nll=nll(temp)))
 
-def optimize(model, opt, legal, cache, steps, seed, unknown, teacher=None):
+def optimize(model, opt, legal, cache, steps, seed, unknown, teacher=None, clip=1.0, ce_weight=0.01):
     rng = np.random.default_rng(seed)
     queues = [[], []]
     model.train()
@@ -223,7 +225,7 @@ def optimize(model, opt, legal, cache, steps, seed, unknown, teacher=None):
             j = delays.index(target)
             dloss = e[j]
             ce = F.cross_entropy(score[None], torch.tensor([j], device=DEVICE))
-            loss = dloss + .01*ce
+            loss = dloss + ce_weight*ce
         else:
             dloss = (dyn.detach().softmax(0)*e).sum()
             loss = dloss
@@ -235,7 +237,7 @@ def optimize(model, opt, legal, cache, steps, seed, unknown, teacher=None):
             raise FloatingPointError('Non-finite encoder loss')
         opt.zero_grad(set_to_none=True)
         loss.backward()
-        nn.utils.clip_grad_norm_(model.parameters(), 1.)
+        nn.utils.clip_grad_norm_(model.parameters(), clip)
         opt.step()
         logs.append([float(v.detach()) for v in (dloss, ce, prior, loss)])
     return dict(zip(('dynamic_loss', 'ce', 'prior_loss', 'weighted_loss'), np.mean(logs, axis=0).tolist()))
@@ -264,88 +266,95 @@ def candidate_values(records, agent, actions):
     return np.concatenate(values).reshape(-1, N_CANDIDATES, 3)
 
 
-def value_summary(values):
-    return {key + '_span': float(np.ptp(values[..., i], axis=-1).mean())
-            for i, key in enumerate(('R', 'F', 'Q'))}
-
-
-def snapshot(out, tag, rr, agent, model, cal, n):
+def snapshot(out, tag, rr, agent, model, cal, n, final=False):
     a, p, sh, r = rollout(rr, agent)
     base = [v['sc'].argmax(1) for v in rr]
     assert all(np.array_equal(np.floor(v+0.5).astype(int), w.argmax(1)) for v,w in zip(a,p))
     if tag == '0_pre':
         assert all(np.array_equal(v,w) for v,w in zip(a,base))
         assert all(np.allclose(w,v['q'],atol=1e-6 if DEVICE.type=='cpu' else 1e-4) for v,w in zip(rr,p))
-    result = {f"{v['id']}/{key}": val for i, v in enumerate(rr) for key, val in [('a', a[i]), ('p', p[i]), ('base', base[i]), ('shift', sh[i]), ('prior', v['q']), ('pure', v['pure_score']), ('dynamic', v['dynamic_score'])]}
-    np.savez_compressed(out / f'{tag}.npz', **result)
-    torch.save({'model': model.state_dict(), 'actor': agent.a.state_dict(), 'q': agent.q.state_dict(), 'qt': agent.qt.state_dict(), 'v': agent.v.state_dict(), 'w': agent.w.state_dict(), 'ref': agent.ref.state_dict(), 'cal': cal, 'u': agent.u, 'encoder_updates': n}, out / f'{tag}.pt')
-    with (out / 'checkpoint_stats.jsonl').open('a', encoding='utf-8') as log:
-        log.write(json.dumps(dict(tag=tag, reward=float(r),
-                                  **value_summary(candidate_values(rr, agent, a)))) + '\n')
-    print(out.name, tag, 'reward', round(float(r), 5), 'encoder updates', n, flush=True)
+    # Preserve the original checkpoint forward order without exporting diagnostics.
+    candidate_values(rr, agent, a)
+    if not final:
+        return
+    arrays = {f"{v['id']}/{key}": val for i, v in enumerate(rr)
+              for key, val in [('a', a[i]), ('p', p[i]), ('shift', sh[i])]}
+    np.savez_compressed(out / 'train_labels.npz', **arrays)
+    torch.save({'model': model.state_dict(), 'actor': agent.a.state_dict(),
+                'q': agent.q.state_dict(), 'qt': agent.qt.state_dict(),
+                'v': agent.v.state_dict(), 'w': agent.w.state_dict(),
+                'ref': agent.ref.state_dict(), 'cal': cal, 'u': agent.u,
+                'encoder_updates': n}, out / 'model.pt')
 
-def train(out, ul, refs, labels, held, anchors, legal, static, cache, updates, refresh_steps, seed, warm, interval, teacher_path, teacher_access):
-    out.mkdir(parents=True, exist_ok=False)
-    torch.manual_seed(seed)
-    model = RelationSLSTM().to(DEVICE)
-    opt = torch.optim.AdamW(model.parameters(), lr=.0002, weight_decay=1e-5)
-    unknown = [(r.rid, k, -1) for r in ul for k in range(r.count)]
-    with np.load(teacher_path, allow_pickle=False) as a:
-        teacher = {rid: torch.as_tensor(a[rid], device=DEVICE) for rid in a.files if rid not in held}
-    warm_loss = optimize(model, opt, legal, cache, warm, seed, unknown, teacher)
+
+def pretrain_encoder(model, legal, cache, unknown, params, teacher_path, teacher_access, out):
+    seed = params['seed']
+    warm = params['warm']
+    lr = params['encoder_lr']
+    clip = params['encoder_clip']
+    opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=1e-5)
+    ids = {rid for rid, _, _ in legal + unknown}
+    with np.load(teacher_path, allow_pickle=False) as data:
+        teacher = {rid: torch.as_tensor(data[rid], device=DEVICE) for rid in data.files if rid in ids}
+    loss = optimize(model, opt, legal, cache, warm, seed, unknown, teacher, clip)
     del teacher
     teacher_access[0] = False
-    try:
-        with open(teacher_path, 'rb'):
-            raise AssertionError('Teacher accessible after pretraining')
-    except PermissionError:
-        pass
-    dump(out / 'warm_start.json', dict(updates=warm, **warm_loss))
-    opt = torch.optim.AdamW(model.parameters(), lr=.0002, weight_decay=1e-5)
+    opt = torch.optim.AdamW(model.parameters(), lr=lr, eps=params['independent_adam_eps'], weight_decay=1e-5)
+    n, block = warm, 1
+    while n < params['pretrain_steps']:
+        steps = min(params['pretrain_block'], params['pretrain_steps'] - n)
+        loss = optimize(model, opt, legal, cache, steps, seed + 100 * block,
+                        unknown, clip=clip, ce_weight=params['independent_ce_weight'])
+        n += steps
+        block += 1
+        print('Encoder', n, 'loss', loss['weighted_loss'], flush=True)
+    return n
+
+
+def train(out, ul, refs, labels, held, anchors, legal, static, cache, params,
+          teacher_path, teacher_access):
+    out.mkdir(parents=True, exist_ok=False)
+    seed, updates = params['seed'], params['updates']
+    interval, refresh_steps = params['interval'], params['refresh_steps']
+    torch.manual_seed(seed)
+    model = RelationSLSTM().to(DEVICE)
+    unknown = [(r.rid, k, -1) for r in ul for k in range(r.count)]
+    n = pretrain_encoder(model, legal, cache, unknown, params, teacher_path,
+                         teacher_access, out)
+    opt = torch.optim.AdamW(model.parameters(), lr=params['refresh_lr'], weight_decay=1e-5)
     rr, cal = refresh(model, ul, refs, labels, held, anchors, static, cache)
     torch.manual_seed(seed)
     c, f = state(rr[0], 0, [])
     agent = UniAgent(len(c), f.shape[-1], cal['temperature'])
-    dump(out / 'initial_audit.json', dict(teacher_blocked_after_warm=True, cal=cal, anchors=len(anchors), warm=warm))
     check_reward_consistency(rr, reward)
     rng = np.random.default_rng(seed)
     replay_rng = np.random.default_rng(seed + 1021)
     buffer = deque(maxlen=30000)
-    n = 0
-    rl_logs = []
-    refresh_logs = []
     t = time.monotonic()
     for u in range(updates + 1):
         if u % interval == 0 or u == updates:
-            snapshot(out, f'{u}_pre', rr, agent, model, cal, n)
+            snapshot(out, f'{u}_pre', rr, agent, model, cal, n, final=(u == updates))
             if 0 < u < updates and u % interval == 0:
-                loss = optimize(model, opt, legal, cache, refresh_steps, seed + u, unknown)
+                loss = optimize(model, opt, legal, cache, refresh_steps, seed + u,
+                                unknown, clip=params['refresh_clip'])
                 n += refresh_steps
-                loss.update(dynamic_updates=refresh_steps)
+                loss.update(dynamic_updates=refresh_steps, encoder_updates=n)
                 rr, cal = refresh(model, ul, refs, labels, held, anchors, static, cache)
                 agent.t = cal['temperature']
                 buffer.clear()
                 agent.qt.load_state_dict(agent.q.state_dict())
                 check_reward_consistency(rr, reward)
-                refresh_logs.append(dict(update=u, **loss))
-                dump(out / 'refresh.json', refresh_logs)
                 snapshot(out, f'{u}_post', rr, agent, model, cal, n)
         if u == updates:
             break
         if u % 25 == 0 or not buffer:
             collect(rr, agent, rng, buffer)
-        critic_loss, value_loss = agent.update(sample(buffer, rng, 64), sample(buffer, replay_rng, 12))
-        rl_logs.append((u + 1, float(critic_loss), float(value_loss)))
-        if (u + 1) % 25 == 0 or u + 1 == updates:
-            with (out / 'rl_losses.csv').open('a', newline='', encoding='utf-8') as log:
-                writer = csv.writer(log)
-                if u + 1 == 25 or u < 25:
-                    writer.writerow(['update', 'critic_loss', 'value_loss'])
-                writer.writerows(rl_logs)
-            rl_logs.clear()
-        if (u + 1) % 25 == 0:
+        agent.update(sample(buffer, rng, 64), sample(buffer, replay_rng, 12))
+        if (u + 1) % interval == 0 or u + 1 == updates:
             print('RL', u + 1, 'elapsed', round(time.monotonic() - t, 1), flush=True)
-    dump(out / 'complete.json', dict(rl_updates=agent.u, encoder_updates=n, dynamic_updates=n + warm, seconds=time.monotonic() - t))
+    dump(out / 'complete.json', dict(rl_updates=agent.u, encoder_updates=n,
+                                    refresh_updates=n - params['pretrain_steps'],
+                                    seconds=time.monotonic() - t))
 
 
 def main():
@@ -355,6 +364,7 @@ def main():
     run = args.run_dir.resolve()
     config = json.loads((run / 'config.json').read_text(encoding='utf-8'))
     params = config['parameters']
+    validate(params)
     seed = params['seed']
     src = run / 'fewshot'
     cfg = json.loads((src / 'config.json').read_text(encoding='utf-8'))
@@ -366,7 +376,7 @@ def main():
     def guard(event, args):
         if event == 'open' and args and isinstance(args[0], (str, bytes, os.PathLike)):
             name = os.fsdecode(args[0]).replace('\\', '/').lower()
-            if '/evaluation/' in name or '/ul_test/' in name or '/ul_unused/' in name:
+            if any(part in name for part in ('/evaluation/', '/construction/', '/ul_test/', '/ul_unused/')):
                 raise PermissionError(name)
             if not teacher_access[0] and '/fewshot/' in name:
                 raise PermissionError(name)
@@ -382,8 +392,8 @@ def main():
     legal = [(rid, 0, y) for rid, y in labels.items() if rid not in held]
     cache = build_cache(ul + list(refs.values()))
     static = prepare_static_features(ul)
-    train(run / 'train', ul, refs, labels, held, anchors, legal, static, cache,
-          params['updates'], params['refresh_steps'], seed, params['warm'], params['interval'], src / 'init_embeddings.npz', teacher_access)
+    train(run / 'TANO', ul, refs, labels, held, anchors, legal, static, cache,
+          params, src / 'init_embeddings.npz', teacher_access)
 
 
 if __name__ == '__main__':

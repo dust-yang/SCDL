@@ -1,4 +1,4 @@
-"""Fixed-budget E7 baselines."""
+"""Fixed-budget BD baselines."""
 import argparse
 import hashlib
 import json
@@ -7,22 +7,38 @@ from pathlib import Path
 import subprocess
 import sys
 from datetime import datetime
+from baseline_config import DEEP, WEAK, PRE_EPOCHS, FINE_LR
 
 ROOT = Path(__file__).resolve().parent
 REPO = ROOT.parents[1]
 DATA = REPO / 'data' / 'Batch-Distillation'
 
 
-def run(method, seed, out, plots=False):
+def run(method, seed, out, plots=False, device="cpu", fast_cuda=False):
+    if method not in (*DEEP, *WEAK):
+        raise ValueError(f"Unknown baseline: {method}")
+    if fast_cuda and (device != "cuda" or method not in ("hpl", "rcus")):
+        raise ValueError("Fast CUDA requires CUDA and HPL or SSR-RCUS.")
+    if method in WEAK:
+        if device != "cpu":
+            raise ValueError("Weak baselines require CPU.")
+        seed = 1
+    if device == "cuda":
+        import torch
+        if not torch.cuda.is_available():
+            raise RuntimeError("CUDA unavailable; check the PyTorch installation and GPU visibility.")
     out = out.resolve()
     out.mkdir(parents=True, exist_ok=False)
-    env = dict(os.environ, TEMPO_BD_DATA=str(DATA), CUDA_VISIBLE_DEVICES='-1',
+    env = dict(os.environ, TANO_BD_DATA=str(DATA),
                OMP_NUM_THREADS='1', MKL_NUM_THREADS='1', OPENBLAS_NUM_THREADS='1',
-               TEMPO_PLOTS='1' if plots else '0', MPLBACKEND='Agg')
-    sources = sorted((ROOT/'baselines').glob('*.py')) + sorted((REPO/'baselines').glob('*.py'))
+               TANO_PLOTS='1' if plots else '0', MPLBACKEND='Agg')
+    if device == 'cpu':
+        env['CUDA_VISIBLE_DEVICES'] = '-1'
+    env['TANO_FAST_CUDA'] = '1' if fast_cuda else '0'
+    sources = sorted((ROOT/'baselines').glob('*.py')) + sorted((REPO/'experiments'/'baselines').glob('*.py'))
     digest = hashlib.sha256(b''.join(p.read_bytes() for p in sources + [ROOT/'code/dataset.py'])).hexdigest()
-    common = dict(seed=seed, device='cpu', threads=1, fold=0, smoke=False,
-                  data=str(DATA), source=digest, fast_ema=False, infer_batch=4, fast_cuda=False)
+    common = dict(seed=seed, device=device, threads=1, fold=0, smoke=False,
+                  data=str(DATA), source=digest, fast_ema=False, infer_batch=4, fast_cuda=fast_cuda)
 
     def call(folder, job, phases):
         folder.mkdir(parents=True, exist_ok=False)
@@ -33,22 +49,29 @@ def run(method, seed, out, plots=False):
 
     if method == 'timesiam':
         pre = out/'pretrain'
-        call(pre, dict(common, method='timesiam_pre', limit=100), ('train',))
-        final = out/'final/n50/lr0.001'
-        job = dict(common, method='timesiam_fine', limit=50, lr=.001,
+        call(pre, dict(common, method='timesiam_pre', limit=PRE_EPOCHS), ('train',))
+        final = out/'final'/f'n{DEEP[method]}'/f'lr{FINE_LR:g}'
+        job = dict(common, method='timesiam_fine', limit=DEEP[method], lr=FINE_LR,
                    pretrained=str(pre/'checkpoint.pt'))
+    elif method in WEAK:
+        final = out/'final'
+        job = dict(common, method=method, limit=1)
     else:
-        final = out/'final/n1200'
-        job = dict(common, method='tcn', limit=1200)
+        final = out/'final'/f'n{DEEP[method]}'
+        job = dict(common, method=method, limit=DEEP[method])
+        if method == 'mt':
+            job['horizon'] = DEEP[method]
     call(final, job, ('train', 'infer', 'evaluate'))
     (out/'final.json').write_text(json.dumps({'directory':final.relative_to(out).as_posix()}), encoding='utf-8')
 
 
 if __name__ == '__main__':
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--method', choices=('tcn','timesiam'), required=True)
+    p.add_argument('--method', choices=(*DEEP, *WEAK), required=True)
     p.add_argument('--seed', type=int, default=1)
     p.add_argument('--out', type=Path)
     p.add_argument('--plots', action='store_true')
+    p.add_argument('--device', choices=('cpu', 'cuda'), default='cpu')
+    p.add_argument('--fast-cuda', action='store_true', help='Enable nondeterministic cuDNN algorithms for HPL and SSR-RCUS.')
     a = p.parse_args()
-    run(a.method, a.seed, a.out or REPO/'results/E7'/a.method/str(a.seed)/datetime.now().strftime('%Y%m%d%H%M%S%f'), a.plots)
+    run(a.method, a.seed, a.out or REPO/'outputs/BD'/a.method/str(1 if a.method in WEAK else a.seed)/datetime.now().strftime('%Y%m%d%H%M%S%f'), a.plots, a.device, a.fast_cuda)

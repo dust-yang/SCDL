@@ -16,5 +16,5 @@
   },
   "training_access": "Only Mode 1-5 DL labels and UL_train observations. Evaluation truth is post-training only.",
   "delay_semantics": "Original applied integer input shift, constant per output window. Dynamic inertia excluded.",
-  "note": "Generation parameters are in the private research documentation, not model inputs."
+  "note": "Generation settings are documented in data/README.md; they are not model inputs."
 }

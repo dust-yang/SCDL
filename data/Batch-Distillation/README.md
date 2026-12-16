@@ -1,6 +1,6 @@
 # Batch Distillation
 
-This processed semi-synthetic dataset is used in E7. It is derived from 119 experimental batch distillation runs (Arweiler et al., 2026). The input is constructed from the reflux-pump command P701 with a fixed platform excitation; the operating-condition mapping uses reboiler liquid temperature T703 and reflux flow FT704. The output is synthesized, not a measured plant response.
+This processed semi-synthetic dataset is used in the main comparison (Section 5.2). It is derived from 119 experimental batch distillation runs (Arweiler et al., 2026). The input is constructed from the reflux-pump command P701 with a fixed platform excitation; the operating-condition mapping uses reboiler liquid temperature T703 and reflux flow FT704. The output is synthesized, not a measured plant response.
 
 ## Data layout
 
@@ -38,7 +38,7 @@ y[t] = sum(q[l] * x[t-l] for l in range(321))
 
 The kernel stays fixed within each 240-s output window and changes between windows. The source generator constructs a condition-dependent mean target from window medians of T703 and FT704, relative to the initial temperature and active reflux-flow reference. It uses a baseline mean of 45.63 s, temperature and flow adjustments of 15 and 4 s, and a 30–90 s bound; the peak candidate is `floor(10*m/11)`, bounded to 30–90 s with a six-second adjacent-change limit and boundary checks. The normalized P701 input includes a fixed-seed platform excitation of amplitude 0.14 and duration 130–260 s; no additional output noise is injected. These are semi-synthetic construction settings, not parameters identified from the plant. The 320-s kernel support is distinct from the 90-s model candidate history.
 
-The first valid response window starts at sample 410 in the source records. The processed files retain the 90-s candidate history and all complete windows. The fixed arrays suffice to reproduce E7. Full kernels and the original raw archives are not distributed. Construction settings and UL truth are not training inputs. See the [E7 protocol](../../experiments/README.md#e7-cross-process-evaluation).
+The first valid response window starts at sample 410 in the source records. The processed files retain the 90-s candidate history and all complete windows. The fixed arrays suffice to reproduce the BD experiment. Full kernels and the original raw archives are not distributed. Construction settings and UL truth are not training inputs. See the [BD protocol](../../experiments/README.md#bd-main-comparison).
 
 ## Rebuild from source
 
@@ -46,15 +46,15 @@ Original data: https://doi.org/10.5281/zenodo.17395543 (Arweiler et al.; [CC BY 
 
 Download the three ZIP archives with prefixes `01_Batch_` (sensors), `02_Batch_` (actuators) and `14_Batch_` (simulation configuration) into `raw/`. The source checksums and fixed operating-point allocation are in `construction/source_sha256.json` and `construction/group_split.json`. Use the source release matching these checksums; the archive names need not include local download suffixes. `construction/parameters.json` records the construction parameters. The scripts require NumPy and pandas (see the repository environment notes).
 
-From the repository root, build and check the full dataset in a separate output directory, then export the fixed E7 format:
+From the repository root, build and check the full dataset in a separate output directory, then export the fixed BD format:
 
 ```bash
-python data/Batch-Distillation/construction/build_dataset.py --raw raw --out results/BD-construction
-python data/Batch-Distillation/construction/verify_dataset.py --dataset results/BD-construction
-python data/Batch-Distillation/construction/prepare_dataset.py results/BD-construction results/BD-export --compare data/Batch-Distillation
+python data/Batch-Distillation/construction/build_dataset.py --raw raw --out outputs/BD-construction
+python data/Batch-Distillation/construction/verify_dataset.py --dataset outputs/BD-construction
+python data/Batch-Distillation/construction/prepare_dataset.py outputs/BD-construction outputs/BD-export --compare data/Batch-Distillation
 ```
 
-Use fresh output directories. The verifier checks kernel peaks, normalization, response reconstruction, window boundaries and group isolation. The export reproduces the fixed reference selection and separates observations from evaluation labels. `--compare` checks all saved arrays against the distributed dataset; these commands do not overwrite the E7 data or train a model.
+Use fresh output directories. The verifier checks kernel peaks, normalization, response reconstruction, window boundaries and group isolation. The export reproduces the fixed reference selection and separates observations from evaluation labels. `--compare` checks all saved arrays against the distributed dataset; these commands do not overwrite the distributed data or train a model.
 
 ## Sources
 

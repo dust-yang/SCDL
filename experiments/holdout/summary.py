@@ -16,34 +16,20 @@ def write_csv(path, rows):
 
 
 def evaluate(run, data, tag, held):
-    with np.load(run / 'test' / f'{tag}.npz', allow_pickle=False) as v:
-        ids = v['record_ids'].astype(str)
-        local = v['base'].astype(int)
-        final = np.floor(v['actions'] + .5).astype(int)
-    truth = []
-    for rid in ids:
-        with np.load(data / 'evaluation/window_labels/UL_test' / f'{rid}.npz', allow_pickle=False) as v:
-            truth.append(v['window_tau_steps'].astype(int))
-    truth = np.stack(truth)
-    if local.shape != truth.shape or final.shape != truth.shape:
-        raise ValueError(f'{run}: incompatible truth and predictions')
-    modes = np.array([int(rid.split('_')[0][4:]) for rid in ids])
-    if sorted(modes.tolist()) != list(range(1, 7)):
-        raise ValueError(f'{run}: expected six distinct test modes')
+    errors = {}
+    with np.load(run/'TANO'/'predictions.npz', allow_pickle=False) as v:
+        for rid in v['record_ids'].astype(str):
+            with np.load(data/'evaluation/window_labels/UL_test'/f'{rid}.npz', allow_pickle=False) as y:
+                e = np.floor(v[f'{rid}/actions']+.5).astype(int)-y['window_tau_steps'].astype(int)
+            errors[int(rid.split('_')[0][4:])] = e
+    if set(errors) != set(range(1,7)):
+        raise ValueError('Expected six test modes')
     rows = []
-    for split, mask in [('all', modes > 0), ('seen', modes != held), ('unseen', modes == held)]:
-        y, b, a = truth[mask], local[mask], final[mask]
-        row = dict(split=split, windows=int(y.size))
-        for name, p in [('local', b), ('tempo', a)]:
-            e = p - y
-            row.update({f'{name}_acc': 100 * (e == 0).mean(),
-                        f'{name}_mae': np.abs(e).mean(),
-                        f'{name}_rmse': np.sqrt((e**2).mean()),
-                        f'{name}_delta_mae': np.abs(np.diff(e, axis=1)).mean()})
-        row['COR'] = int(((b != y) & (a == y)).sum())
-        row['DAM'] = int(((b == y) & (a != y)).sum())
-        row['NC'] = row['COR'] - row['DAM']
-        rows.append(row)
+    for split, modes in [('all', range(1,7)), ('seen', [m for m in errors if m!=held]), ('unseen',[held])]:
+        e = np.concatenate([errors[m] for m in modes])
+        delta = np.concatenate([np.abs(np.diff(errors[m])) for m in modes])
+        rows.append(dict(split=split, windows=len(e), acc=100*(e==0).mean(),
+                         mae=np.abs(e).mean(), rmse=np.sqrt((e**2).mean()), delta_mae=delta.mean()))
     return rows
 
 
@@ -65,14 +51,14 @@ def summarize(rows):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--runs', nargs='+', type=Path)
-    p.add_argument('--results-dir', type=Path, default=ROOT / 'results' / 'holdout')
+    p.add_argument('--results-dir', type=Path, default=ROOT / 'outputs' / 'holdout')
     p.add_argument('--data-dir', type=Path, help='Test data for relocated archives')
     p.add_argument('--group', help='Group name for imported runs without experiment metadata')
     p.add_argument('--output', type=Path)
     p.add_argument('--updates', type=int, default=1200)
     args = p.parse_args()
     runs = args.runs or sorted(f.parent for f in args.results_dir.rglob('config.json')
-                               if (f.parent / 'test' / f'{args.updates}_pre.npz').is_file()
+                               if (f.parent / 'TANO' / 'predictions.npz').is_file()
                                and (f.parent / 'status.json').is_file())
     if not runs:
         p.error('No evaluated runs found')

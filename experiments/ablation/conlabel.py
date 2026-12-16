@@ -8,14 +8,14 @@ from pathlib import Path
 import numpy as np
 import torch
 
-sys.path.append(str(Path(__file__).resolve().parents[2] / "code"))
+sys.path.append(str(Path(__file__).resolve().parents[1] / "tep"))
 
 
 def annotate(run, inputs=None, checkpoint=None, output=None):
     cfg = json.loads((run / 'config.json').read_text(encoding='utf-8'))
     ablation = cfg.get('ablation', 'full')
     os.environ['TEP_DATA'] = cfg['data_dir']
-    os.environ['TEMPO_DEVICE'] = cfg.get('device', 'cpu')
+    os.environ['TANO_DEVICE'] = cfg.get('device', 'cpu')
     from dataset import load_observation, visible_records, STEP_MINUTES
     from slstm import RelationSLSTM
     from train import DEVICE, build_cache, encode, build_relation_record, update_distribution, set_decision_features
@@ -67,11 +67,6 @@ def annotate(run, inputs=None, checkpoint=None, output=None):
         writer = csv.DictWriter(f, fieldnames=list(rows[0]))
         writer.writeheader()
         writer.writerows(rows)
-    from test import record_figures
-    record_figures(output, [r.rid for r in records],
-                   [arrays[f'{r.rid}/local'] for r in records],
-                   [arrays[f'{r.rid}/continuous_action'] for r in records],
-                   [arrays[f'{r.rid}/candidate_probability'] for r in records])
     print(f'Annotated {len(records)} records, {len(rows)} windows', flush=True)
 
 

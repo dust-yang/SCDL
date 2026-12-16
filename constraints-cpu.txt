@@ -1,5 +1,0 @@
-torch==2.6.0+cpu
-numpy==1.26.4
-scipy==1.13.1
-pandas==2.2.2
-matplotlib==3.9.2

@@ -3,7 +3,6 @@ import json
 import os
 from pathlib import Path
 import numpy as np
-import torch
 from data import ds, pack, normalize
 
 
@@ -28,12 +27,14 @@ def csvwrite(path, rows):
 
 
 def setup(seed, device, threads):
+    import torch
     torch.set_num_threads(threads)
     torch.manual_seed(seed)
     np.random.seed(seed)
-    deterministic = not (device == 'cuda' and os.environ.get('TEMPO_FAST_CUDA') == '1')
+    fast_cuda = device == 'cuda' and os.environ.get('TANO_FAST_CUDA') == '1'
+    deterministic = not fast_cuda
     torch.use_deterministic_algorithms(deterministic, warn_only=(device == 'cuda'))
-    torch.backends.cudnn.benchmark = False
+    torch.backends.cudnn.benchmark = fast_cuda
     torch.backends.cudnn.deterministic = deterministic
     torch.backends.cuda.matmul.allow_tf32 = False
     torch.backends.cudnn.allow_tf32 = False
@@ -41,6 +42,7 @@ def setup(seed, device, threads):
 
 
 def dl_data(fold, device, norm=None):
+    import torch
     x, keys = pack(ds.visible_records('dl_train'))
     labels = {r['id']: r['tau_steps'] for r in ds.reference_labels()}
     y = np.array([labels[rid] for rid, _, _ in keys])
@@ -55,6 +57,7 @@ def dl_data(fold, device, norm=None):
 
 
 def ul_data(norm, device):
+    import torch
     return torch.tensor(normalize(pack(ds.visible_records('ul_train_seen'))[0], norm), device=device)
 
 
@@ -76,14 +79,17 @@ def metrics(rows):
 
 
 def save(path, obj):
+    import torch
     tmp = path.with_suffix('.tmp'); torch.save(obj,tmp); os.replace(tmp,path)
 
 
 def load(path):
+    import torch
     return torch.load(path, map_location='cpu', weights_only=True)
 
 
 def checkpoint(run, config, models, opts, generators, rng, history, norm, extra=None):
+    import torch
     obj = dict(config=config, models={k:v.state_dict() for k,v in models.items()},
                optimizers=[o.state_dict() for o in opts], generators=[g.get_state() for g in generators],
                rng=torch.get_rng_state(), cuda_rng=torch.cuda.get_rng_state_all() if config['device']=='cuda' else [],
@@ -93,6 +99,7 @@ def checkpoint(run, config, models, opts, generators, rng, history, norm, extra=
 
 
 def restore(run, config, models, opts, generators, rng, norm):
+    import torch
     p=run/'checkpoint.pt'
     if not p.exists(): return [], {}
     ck=load(p)

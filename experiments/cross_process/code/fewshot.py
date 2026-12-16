@@ -118,8 +118,8 @@ def train_hyrsm(
     pairs = {key: value.to(DEVICE) for key, value in pairs.items()}
     optimizer = torch.optim.AdamW(
         model.parameters(),
-        lr=float(os.environ.get("TEMPO_FEWSHOT_LR", "0.001")),
-        weight_decay=float(os.environ.get("TEMPO_FEWSHOT_WEIGHT_DECAY", "0.0001")),
+        lr=float(os.environ.get("TANO_FEWSHOT_LR", "0.001")),
+        weight_decay=float(os.environ.get("TANO_FEWSHOT_WEIGHT_DECAY", "0.0001")),
     )
     rng = np.random.default_rng(seed)
     history = []
@@ -290,60 +290,10 @@ def run_fewshot(run_dir: Path, epochs: int = 100, primary_seed: int = 1) -> Path
     (output / "config.json").write_text(
         json.dumps(metadata, indent=2), encoding="utf-8"
     )
-    report_fewshot(output, ul_records, dl_records, primary_embeddings, scores_by_seed,
-                   margins, threshold, anchors, primary_seed, data.train_labels)
     print(f"Few-shot training complete: {len(anchors)} anchors", flush=True)
     return output
 
 
-
-def report_fewshot(output, ul_records, dl_records, embeddings, scores, margins,
-                   threshold, anchors, primary_seed, refs):
-    history = [dict(seed=seed, **row) for seed in scores
-               for row in json.loads((output / f"history_{seed}.json").read_text())]
-    counts = {r.rid: r.count for r in ul_records}
-    anchor_counts = dict.fromkeys(counts, 0)
-    for anchor in anchors:
-        anchor_counts[anchor["record_id"]] += 1
-
-    def write_csv(name, rows):
-        with (output / name).open('w', newline='', encoding='utf-8') as f:
-            writer = csv.DictWriter(f, fieldnames=list(rows[0]))
-            writer.writeheader()
-            writer.writerows(rows)
-
-    write_csv('training_history.csv', history)
-    write_csv('anchor_coverage.csv', [dict(record_id=rid, windows=n,
-              anchors=anchor_counts[rid], coverage=anchor_counts[rid]/n)
-              for rid, n in counts.items()])
-    summary = dict(windows=sum(counts.values()), anchors=len(anchors),
-                   anchor_coverage=len(anchors)/sum(counts.values()), threshold_q90=threshold,
-                   final_training_by_seed=[next(row for row in reversed(history) if row['seed']==seed)
-                                           for seed in scores])
-    (output/'metrics.json').write_text(json.dumps(summary, indent=2), encoding='utf-8')
-    if os.environ.get('TEMPO_PLOTS') != '1':
-        return
-    import matplotlib
-    matplotlib.use('Agg')
-    import matplotlib.pyplot as plt
-    figures = output/'figures'
-    figures.mkdir(exist_ok=True)
-    for key, ylabel in [('loss', 'Loss'), ('train_accuracy', 'Training accuracy')]:
-        fig, ax = plt.subplots(figsize=(7.5, 4.5))
-        for seed in scores:
-            rows = [row for row in history if row['seed']==seed]
-            ax.plot([row['epoch'] for row in rows], [row[key] for row in rows], label=str(seed))
-        ax.set(xlabel='Epoch', ylabel=ylabel); ax.legend(); fig.tight_layout()
-        fig.savefig(figures/f'{key}.png', dpi=160); plt.close(fig)
-    fig, ax = plt.subplots(figsize=(8, 4.5))
-    ax.bar(range(len(counts)), list(anchor_counts.values()))
-    ax.set(xlabel='Training record index (anchor_coverage.csv)', ylabel='Anchors')
-    fig.tight_layout(); fig.savefig(figures/'anchor_counts.png', dpi=160); plt.close(fig)
-    fig, ax = plt.subplots(figsize=(7.5, 4.5))
-    ax.hist(np.concatenate(list(margins.values())), bins=40)
-    ax.axvline(threshold, linestyle='--', label='q90')
-    ax.set(xlabel='Top-two score margin', ylabel='Windows'); ax.legend()
-    fig.tight_layout(); fig.savefig(figures/'anchor_margin.png', dpi=160); plt.close(fig)
 
 
 def main() -> None:

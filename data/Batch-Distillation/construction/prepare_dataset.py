@@ -1,4 +1,4 @@
-"""Export the fixed E7 observations, reference labels and evaluation labels."""
+"""Export the fixed BD observations, reference labels and evaluation labels."""
 import argparse
 import json
 from pathlib import Path
@@ -63,7 +63,7 @@ def prepare(src, dst):
                     reference_selection_seed=1, window=WINDOW, max_lag=HISTORY, sampling_seconds=1)
     expected = json.loads((Path(__file__).resolve().parents[1] / 'manifest.json').read_text())
     if manifest != expected:
-        raise ValueError('Export differs from the fixed E7 manifest.')
+        raise ValueError('Export differs from the fixed BD manifest.')
     (dst / 'manifest.json').write_text(json.dumps(manifest, indent=2), encoding='utf-8')
 
 
@@ -86,7 +86,7 @@ if __name__ == '__main__':
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('source', type=Path)
     p.add_argument('destination', type=Path)
-    p.add_argument('--compare', type=Path, help='Compare with the distributed fixed E7 data.')
+    p.add_argument('--compare', type=Path, help='Compare with the distributed fixed BD data.')
     args = p.parse_args()
     prepare(args.source, args.destination)
     if args.compare is not None:

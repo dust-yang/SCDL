@@ -56,119 +56,6 @@ def write_metrics(folder, rows):
         writer = csv.DictWriter(f, fieldnames=list(flat[0]))
         writer.writeheader()
         writer.writerows(flat)
-    tags = [r['tag'] for r in rows]
-    for key in ('acc', 'mae', 'rmse', 'delta_mae'):
-        scale = 100 if key == 'acc' else 1
-        plot_lines(folder, key, tags,
-                   {label: [scale*r[name][key] for r in rows]
-                    for label, name in (('sLSTM', 'local'), ('Uni-RL', 'rl'))},
-                   'Accuracy (%)' if key == 'acc' else key.upper()+' (steps)')
-    plot_lines(folder, 'corrections', tags,
-               {key: [r[key] for r in rows] for key in ('COR', 'DAM', 'NC')}, 'Windows')
-    plot_lines(folder, 'score_comparison', tags,
-               {'Relation head': [100*r['pure_acc'] for r in rows],
-                **({'Dynamic evidence': [100*r['dynamic_acc'] for r in rows]} if rows[0]['dynamic_acc'] is not None else {}),
-                'Combined': [100*r['local']['acc'] for r in rows],
-                'Uni-RL': [100*r['rl']['acc'] for r in rows]}, 'Accuracy (%)')
-    if all('Q_span' in r for r in rows):
-        plot_lines(folder, 'candidate_values', tags,
-                   {key: [r[key+'_span'] for r in rows] for key in ('R', 'F', 'Q')},
-                   'Mean candidate value range')
-
-
-def save_figure(folder, name, fig):
-    import matplotlib.pyplot as plt
-    figures = folder / 'figures'
-    figures.mkdir(parents=True, exist_ok=True)
-    fig.tight_layout()
-    fig.savefig(figures / (name+'.png'), dpi=160)
-    plt.close(fig)
-
-
-def plot_lines(folder, name, x, series, ylabel, xlabel='Checkpoint'):
-    import matplotlib
-    matplotlib.use('Agg')
-    import matplotlib.pyplot as plt
-    fig, ax = plt.subplots(figsize=(9, 4.5))
-    for label, values in series.items():
-        ax.plot(x, values, label=label, linewidth=1.4)
-    ax.set(xlabel=xlabel, ylabel=ylabel)
-    if isinstance(x[0], str):
-        ax.tick_params(axis='x', rotation=65, labelsize=8)
-    ax.grid(alpha=.2)
-    ax.legend()
-    save_figure(folder, name, fig)
-
-
-def training_figures(folder, stats):
-    if stats:
-        plot_lines(folder, 'reward', list(stats),
-                   {'Mean reward': [r['reward'] for r in stats.values()]}, 'Mean reward')
-    loss = folder / 'rl_losses.csv'
-    if loss.exists():
-        with loss.open(newline='', encoding='utf-8') as f:
-            rows = list(csv.DictReader(f))
-        if rows:
-            plot_lines(folder, 'rl_losses', [int(r['update']) for r in rows],
-                       {key: [float(r[key]) for r in rows] for key in ('critic_loss', 'value_loss')},
-                       'Loss', 'RL update')
-    refresh = folder / 'refresh.json'
-    rows = [dict(update=0, **json.loads((folder / 'warm_start.json').read_text()))]
-    if refresh.exists():
-        rows.extend(json.loads(refresh.read_text()))
-    plot_lines(folder, 'encoder_losses', [r['update'] for r in rows],
-               {key: [r[key] for r in rows] for key in ('dynamic_loss', 'ce', 'prior_loss', 'weighted_loss')},
-               'Mean loss', 'RL update')
-
-
-def record_figures(folder, record_ids, base, actions, probabilities, truth=None):
-    import matplotlib
-    matplotlib.use('Agg')
-    import matplotlib.pyplot as plt
-    import re
-    for i, rid in enumerate(record_ids):
-        name = re.sub(r'[^A-Za-z0-9_.-]', '_', str(rid))
-        b, a, p = base[i], actions[i], probabilities[i]
-        x = np.arange(len(a))
-        fig, ax = plt.subplots(figsize=(10, 3.8))
-        if truth is not None:
-            ax.step(x, truth[i], where='mid', label='Reference', color='black', linewidth=1.6)
-        ax.step(x, b, where='mid', label='sLSTM', alpha=.8)
-        ax.plot(x, a, label='Uni-RL', linewidth=1.5)
-        ax.set(xlabel='Window', ylabel='Delay (steps)', title=str(rid))
-        ax.legend(); ax.grid(alpha=.2)
-        save_figure(folder, name+'_delay', fig)
-        fig, ax = plt.subplots(figsize=(10, 4))
-        image = ax.imshow(p.T, origin='lower', aspect='auto', interpolation='nearest',
-                          extent=(-.5, len(a)-.5, -.5, p.shape[1]-.5), vmin=0, vmax=1)
-        ax.plot(x, a, color='white', linewidth=1, label='Uni-RL')
-        if truth is not None:
-            ax.plot(x, truth[i], color='orange', linestyle='--', linewidth=1, label='Reference')
-        ax.set(xlabel='Window', ylabel='Candidate delay (steps)', title=str(rid))
-        ax.legend(loc='upper right')
-        fig.colorbar(image, ax=ax, label='Candidate support')
-        save_figure(folder, name+'_support', fig)
-    if truth is None:
-        return
-    labels = np.floor(actions+.5).astype(int)
-    for key, measure, scale, ylabel in (
-        ('accuracy_by_record', lambda p: (p == truth).mean(1), 100, 'Accuracy (%)'),
-        ('mae_by_record', lambda p: np.abs(p-truth).mean(1), 1, 'MAE (steps)')):
-        fig, ax = plt.subplots(figsize=(max(9, .8*len(record_ids)), 4.5))
-        idx = np.arange(len(record_ids))
-        ax.bar(idx-.18, scale*measure(base), .36, label='sLSTM')
-        ax.bar(idx+.18, scale*measure(labels), .36, label='Uni-RL')
-        ax.set_xticks(idx, record_ids, rotation=65, ha='right', fontsize=8)
-        ax.set(ylabel=ylabel); ax.legend()
-        save_figure(folder, key, fig)
-    support = probabilities.max(-1).ravel()
-    correct = (labels == truth).ravel()
-    order = np.argsort(-support, kind='stable')
-    ends = np.r_[np.flatnonzero(np.diff(support[order]) != 0), len(order)-1]
-    counts = ends+1
-    accuracy = np.cumsum(correct[order])[ends]/counts
-    plot_lines(folder, 'accuracy_coverage', (100*counts/len(order)).tolist(),
-               {'Uni-RL': 100*accuracy}, 'Accuracy (%)', 'Coverage (%)')
 
 
 def evaluate(run):
@@ -243,7 +130,6 @@ def evaluate(run):
             arrays['local_probability'] = np.stack([r['q'] for r in rr])
             for i, key in enumerate(('immediate_reward', 'continuation_value', 'candidate_value')):
                 arrays[key] = values[..., i]
-            record_figures(test_dir, [r.rid for r in test], b, a, p, yt)
             final_rows = []
             for i, r in enumerate(test):
                 for k in range(r.count):
@@ -261,7 +147,6 @@ def evaluate(run):
               f'RL={test_rows[-1]["rl"]["acc"]:.4f}', flush=True)
     write_metrics(train_dir, train_rows)
     write_metrics(test_dir, test_rows)
-    training_figures(train_dir, stats)
 
 
 if __name__ == '__main__':

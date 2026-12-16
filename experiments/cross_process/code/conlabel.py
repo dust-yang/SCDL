@@ -10,15 +10,15 @@ import torch
 
 def annotate(run, inputs=None, checkpoint=None, output=None):
     cfg = json.loads((run / 'config.json').read_text(encoding='utf-8'))
-    os.environ['TEMPO_BD_DATA'] = cfg['data_dir']
+    os.environ['TANO_BD_DATA'] = cfg['data_dir']
     from dataset import load_observation, visible_records, STEP_MINUTES
     from slstm import RelationSLSTM
     from train import DEVICE, build_cache, encode, build_relation_record, update_distribution, set_decision_features
     from unirl import UniAgent, state, rollout, features
 
     updates = cfg['parameters']['updates']
-    checkpoint = checkpoint or run / 'train' / f'{updates}_pre.pt'
-    output = output or run / 'conlabel'
+    checkpoint = checkpoint or run / 'TANO' / 'model.pt'
+    output = output or run / 'TANO' / 'annotation'
     torch.set_num_threads(1)
     records = ([load_observation(path) for path in inputs] if inputs else
                [r for split in ('ul_test_seen', 'ul_test_unseen') for r in visible_records(split)])
@@ -48,13 +48,12 @@ def annotate(run, inputs=None, checkpoint=None, output=None):
         for j, i in enumerate(indices):
             rec, r = records[i], rr[i]
             labels = np.floor(a[j]+.5).astype(int)
-            local = r['sc'].argmax(1)
-            for key, val in dict(local=local, tau_steps=labels,
+            for key, val in dict(tau_steps=labels,
                     continuous_action=a[j], tau_seconds=a[j], tau_minutes=a[j]*STEP_MINUTES,
                     candidate_probability=p[j], shift=sh[j]).items():
                 arrays[f'{rec.rid}/{key}'] = val
             for k in range(rec.count):
-                rows.append(dict(record_id=rec.rid, window_idx=k, local=int(local[k]),
+                rows.append(dict(record_id=rec.rid, window_idx=k,
                                  tau_steps=int(labels[k]), continuous_action=float(a[j][k]),
                                  tau_seconds=float(a[j][k]), tau_minutes=float(a[j][k]*STEP_MINUTES), support=float(p[j][k].max())))
     np.savez_compressed(output / 'labels.npz', **arrays)
@@ -62,12 +61,6 @@ def annotate(run, inputs=None, checkpoint=None, output=None):
         writer = csv.DictWriter(f, fieldnames=list(rows[0]))
         writer.writeheader()
         writer.writerows(rows)
-    if os.environ.get('TEMPO_PLOTS') == '1':
-        from test import record_figures
-        record_figures(output, [r.rid for r in records],
-                       [arrays[f'{r.rid}/local'] for r in records],
-                       [arrays[f'{r.rid}/continuous_action'] for r in records],
-                       [arrays[f'{r.rid}/candidate_probability'] for r in records])
     print(f'Annotated {len(records)} records, {len(rows)} windows', flush=True)
 
 

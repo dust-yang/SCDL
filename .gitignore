@@ -1,13 +1,14 @@
 __pycache__/
 *.py[cod]
 .venv/
+outputs/
+**/outputs/
 results/
 **/results/
 *.pt
 *.pth
 *.log
+raw/
 .env
 .DS_Store
 Thumbs.db
-
-raw/

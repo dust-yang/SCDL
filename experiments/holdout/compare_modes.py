@@ -19,7 +19,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--runs', nargs='+', required=True, type=Path)
     p.add_argument('--data-dir', type=Path, default=ROOT/'data'/'ARX')
-    p.add_argument('--output', type=Path, default=ROOT/'results'/'holdout'/'summary')
+    p.add_argument('--output', type=Path, default=ROOT/'outputs'/'holdout'/'summary')
     args=p.parse_args()
     records={}
     for run in args.runs:
@@ -28,9 +28,10 @@ def main():
         if cfg['parameters']['updates']!=1200 or cfg.get('mechanism','ARX')!='ARX' or 'ablation' in cfg:
             p.error('Use the fixed 1200-update ARX TANO runs')
         if (held,seed) in records: p.error('Select one run per fold and seed')
-        with np.load(run/'test'/'1200_pre.npz',allow_pickle=False) as v:
+        with np.load(run/'TANO'/'predictions.npz',allow_pickle=False) as v:
             by_mode={}
-            for rid,a in zip(v['record_ids'].astype(str),v['actions']):
+            for rid in v['record_ids'].astype(str):
+                a=v[f'{rid}/actions']
                 mode=int(rid.split('_')[0][4:])
                 with np.load(args.data_dir/'evaluation/window_labels/UL_test'/f'{rid}.npz',allow_pickle=False) as y:
                     e=np.floor(a+.5).astype(int)-y['window_tau_steps'].astype(int)

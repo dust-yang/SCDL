@@ -6,7 +6,7 @@ from pathlib import Path
 if __name__ == '__main__':
     variant, phase = sys.argv[1:3]
     folder = Path(__file__).resolve().parent / variant
-    shared = folder.parents[1] / 'code'
+    shared = folder.parent / 'tep'
     sys.path[:0] = [str(folder), str(shared)]
     script = folder / f'{phase}.py'
     if not script.is_file():

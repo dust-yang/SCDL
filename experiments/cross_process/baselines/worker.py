@@ -3,15 +3,11 @@ import hashlib
 import os
 import sys
 from pathlib import Path
-sys.path.append(str(Path(__file__).resolve().parents[3] / 'baselines'))
+sys.path.append(str(Path(__file__).resolve().parents[2] / 'baselines'))
 os.environ.setdefault('CUBLAS_WORKSPACE_CONFIG', ':4096:8')
 import numpy as np
-import torch
 from common import read, dump, csvwrite, load, setup, metrics
 from data import ds, guard, load_inference
-from candidate import CandidateTCN, CandidateRegression
-from siamese import model as siam_model
-from train import train, predict
 
 
 def predictions(keys, values, split):
@@ -21,6 +17,10 @@ def predictions(keys, values, split):
 
 
 def infer(job,run):
+    import torch
+    from candidate import CandidateTCN, CandidateRegression
+    from siamese import model as siam_model
+    from train import predict
     guard('infer'); dev=setup(job['seed'],job['device'],job['threads']); ck=load(run/'checkpoint.pt'); c=ck['config']; method=c['method']
     if c['fold']!=0: raise ValueError('Inference requires full DL checkpoint')
     if method=='timesiam_fine': net=siam_model()
@@ -35,6 +35,29 @@ def infer(job,run):
 def write_predictions(run,rows):
     csvwrite(run/'predictions.csv',rows)
     dump(run/'inference.json',{'sha256':hashlib.sha256((run/'predictions.csv').read_bytes()).hexdigest()})
+
+
+def weak(job,run,phase):
+    import weak_sources as lf
+    import uws, dugong_ordinal as dugong
+    method=job['method']; setup(1,'cpu',job['threads'])
+    if phase=='train':
+        guard('fit')
+        if method=='dugong':
+            fine,coarse,_,_=dugong.extract('train'); model=dugong.fit(fine,coarse)
+        else:
+            labels,_,_=lf.extract('train'); model=uws.fit_gaussian(labels)
+        dump(run/'checkpoint.json',model); dump(run/'status.json',dict(complete=True,method=method))
+    else:
+        guard('infer'); model=read(run/'checkpoint.json'); rows=[]
+        for split in ('train','test'):
+            if method=='dugong':
+                fine,coarse,keys,groups=dugong.extract(split); _,_,post=dugong.predict(fine,coarse,groups,model,True); p=post.argmax(1)
+            else:
+                labels,keys,_=lf.extract(split)
+                p=labels@np.asarray(model['weights'])
+            rows.extend(predictions(keys,p,split))
+        write_predictions(run,rows)
 
 
 def evaluate(run):
@@ -54,7 +77,7 @@ def evaluate(run):
     groups={'train/all':[r for r in rows if r['split']=='train'],'test/all':[r for r in rows if r['split']=='test']}
     assert [len(g) for g in groups.values()]==[1716,454]
     csvwrite(run/'evaluated_predictions.csv',rows); out={k:metrics(v) for k,v in groups.items()}; dump(run/'metrics.json',out)
-    if os.environ.get('TEMPO_PLOTS') == '1':
+    if os.environ.get('TANO_PLOTS') == '1':
         import matplotlib
         matplotlib.use('Agg')
         import matplotlib.pyplot as plt
@@ -67,8 +90,15 @@ def evaluate(run):
 
 def main():
     p=argparse.ArgumentParser(); p.add_argument('phase',choices=['train','infer','evaluate']); p.add_argument('run',type=Path); a=p.parse_args(); job=read(a.run/'job.json')
+    fast_cuda = bool(job.get('fast_cuda', False))
+    if fast_cuda and (job['device'] != 'cuda' or job['method'] not in ('hpl', 'rcus')):
+        raise ValueError('Invalid fast CUDA configuration')
+    os.environ['TANO_FAST_CUDA'] = '1' if fast_cuda else '0'
     if a.phase=='evaluate': evaluate(a.run)
-    elif a.phase=='train': train(job,a.run)
+    elif job['method'] in ('uws','dugong'): weak(job,a.run,a.phase)
+    elif a.phase=='train':
+        from train import train
+        train(job,a.run)
     else: infer(job,a.run)
 
 

@@ -1,4 +1,4 @@
-"""E7: seed-first CPU queue for TANO, Supervised TCN and TimeSiam."""
+"""Batch Distillation training queue."""
 import argparse
 import json
 import os
@@ -9,38 +9,61 @@ from collections import deque
 from datetime import datetime
 from pathlib import Path
 
-METHODS = ('tempo', 'tcn', 'timesiam')
+from baseline_config import METHODS, WEAK, SEEDS
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--jobs', type=int, default=3)
-    p.add_argument('--seeds', type=int, nargs='+', default=[1, 11, 101, 1001, 2026])
+    p.add_argument('--jobs', type=int, default=1)
+    p.add_argument('--device', choices=('cpu', 'cuda'), default='cpu')
+    p.add_argument('--fast-cuda', action='store_true', help='Allow nondeterministic cuDNN algorithms for HPL and SSR-RCUS on CUDA.')
+    p.add_argument('--seeds', type=int, nargs='+', default=list(SEEDS))
+    p.add_argument('--methods', choices=METHODS, nargs='+', default=METHODS)
+    p.add_argument('--plots', action='store_true')
     p.add_argument('--dry-run', action='store_true')
     args = p.parse_args()
+    if args.device == "cuda" and (args.jobs != 1 or any(m in (*WEAK, "TANO") for m in args.methods)):
+        p.error("CUDA queue requires --jobs 1 and learning baselines only; use a separate CPU queue for TANO and weak methods.")
+    if args.fast_cuda and (args.device != 'cuda' or any(m not in ('hpl', 'rcus') for m in args.methods)):
+        p.error('--fast-cuda requires --device cuda and HPL or SSR-RCUS only.')
     if args.jobs < 1 or len(set(args.seeds)) != len(args.seeds) or any(not 0 <= s <= 2**32-3 for s in args.seeds):
         p.error('Use positive jobs and distinct valid seeds.')
     root = Path(__file__).resolve().parent
     repo = root.parents[1]
     data = repo / "data" / "Batch-Distillation"
-    output = repo/'results'/'E7'/datetime.now().strftime('%Y%m%d_%H%M%S_%f')
-    tasks = [(s,m) for s in args.seeds for m in METHODS]
-    env = dict(os.environ, CUDA_VISIBLE_DEVICES='-1', OMP_NUM_THREADS='1',
+    output = repo/'outputs'/'BD'/datetime.now().strftime('%Y%m%d_%H%M%S_%f')
+    methods = tuple(dict.fromkeys(args.methods))
+    tasks = []
+    for i, seed in enumerate(args.seeds):
+        for method in methods:
+            if method == 'TANO':
+                continue
+            if method in WEAK:
+                if i == 0:
+                    tasks.append((1, method))
+            else:
+                tasks.append((seed, method))
+    if 'TANO' in methods:
+        tasks.extend((seed, 'TANO') for seed in args.seeds)
+    env = dict(os.environ, OMP_NUM_THREADS='1',
                MKL_NUM_THREADS='1', OPENBLAS_NUM_THREADS='1', NUMEXPR_NUM_THREADS='1',
-               PYTHONUNBUFFERED='1', MPLBACKEND='Agg', TEMPO_BD_DATA=str(data))
+               PYTHONUNBUFFERED='1', MPLBACKEND='Agg', TANO_BD_DATA=str(data))
+    if args.device == 'cpu':
+        env['CUDA_VISIBLE_DEVICES'] = '-1'
     def command(seed, method):
-        if method == 'tempo':
+        if method == 'TANO':
             return [sys.executable, '-u', str(root/'code/main.py'), '--seed', str(seed),
-                    '--data-dir', str(data), '--results-dir', str(output/'tempo')]
+                    '--data-dir', str(data), '--results-dir', str(output/'TANO')]
         return [sys.executable, '-u', str(root/'run_baselines.py'), '--method', method,
-                '--seed', str(seed), '--out', str(output/'baselines'/method/str(seed))]
-    print(f'Output: {output}\nTasks: {len(tasks)} | Parallel slots: {args.jobs}', flush=True)
+                '--seed', str(seed), '--device', args.device, '--out', str(output/'baselines'/method/str(seed)),
+                *(['--fast-cuda'] if args.fast_cuda else []), *(['--plots'] if args.plots else [])]
+    print(f'Output: {output}\nTasks: {len(tasks)} | Parallel slots: {args.jobs} | Device: {args.device} | Fast CUDA: {args.fast_cuda}', flush=True)
     if args.dry_run:
         for i, (s,m) in enumerate(tasks,1):
             print(f'{i:02d} seed={s} {m}: {subprocess.list2cmdline(command(s,m))}')
         return 0
     logs = output/'logs'; logs.mkdir(parents=True, exist_ok=False)
-    states = {f'{m}_seed{s}': {'seed':s, 'method':m, 'status':'queued'} for s,m in tasks}
+    states = {f'{m}_seed{s}': {'seed':s, 'method':m, 'device':args.device, 'fast_cuda':args.fast_cuda, 'status':'queued'} for s,m in tasks}
     def save():
         tmp = output/'queue_status.tmp'
         tmp.write_text(json.dumps(states,indent=2)+'\n', encoding='utf-8')
